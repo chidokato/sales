@@ -30,7 +30,16 @@ Route::middleware(['auth'])->group(function () {
 // ==========================================
 // AUTHENTICATION ROUTES
 // ==========================================
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::get('/sso/callback', [\App\Http\Controllers\SsoClientController::class, 'callback'])->name('sso.callback');
+Route::get('/login', function (\Illuminate\Http\Request $request) {
+    if (auth()->check()) {
+        return redirect()->route('home');
+    }
+    if ($request->boolean('local')) {
+        return app(AuthController::class)->showLogin();
+    }
+    return app(\App\Http\Controllers\SsoClientController::class)->redirectToPortal();
+})->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 

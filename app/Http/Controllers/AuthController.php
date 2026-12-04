@@ -105,14 +105,16 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        $ssoLogoutUrl = app(SsoClientController::class)->portalUrl('/sso/logout');
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => 'Bạn đã đăng xuất thành công.',
-                'redirect' => route('home'),
+                'redirect' => $ssoLogoutUrl,
             ]);
         }
 
-        return redirect()->route('home')->with('info', 'Bạn đã đăng xuất thành công.');
+        return redirect()->away($ssoLogoutUrl);
     }
 }
