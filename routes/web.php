@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\SharedDatabaseController;
 use App\Http\Controllers\ProjectUnitLocatorController;
+use App\Http\Controllers\ProjectMapConfigController;
 use App\Http\Controllers\FrontendController;
 
 /*
@@ -18,6 +19,7 @@ use App\Http\Controllers\FrontendController;
 // ==========================================
 Route::get('/', [FrontendController::class, 'index'])->name('home');
 Route::get('/api/projects/{projectId}/units', [FrontendController::class, 'getProjectUnits'])->name('frontend.project.units');
+Route::get('/api/projects/{projectId}/map-config', [FrontendController::class, 'getProjectMapConfig'])->name('frontend.project.map-config');
 Route::get('/api/inventory/sheet', [FrontendController::class, 'getGoogleSheetInventory'])->name('frontend.inventory.sheet');
 Route::post('/api/consultation', [FrontendController::class, 'submitConsultation'])->name('frontend.consultation');
 
@@ -76,6 +78,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/databases/{id}/toggle', [SharedDatabaseController::class, 'toggleStatus'])->name('databases.toggle');
     Route::post('/databases/test-connection', [SharedDatabaseController::class, 'testConnection'])->name('databases.test');
     Route::post('/databases/fetch-tables', [SharedDatabaseController::class, 'fetchTables'])->name('databases.fetch-tables');
+    Route::get('/databases/{id}/table-data', [SharedDatabaseController::class, 'fetchTableData'])->name('databases.table-data');
 
     // Unit Locators (Chỉ căn Bất động sản)
     Route::get('/unit-locators', [ProjectUnitLocatorController::class, 'index'])->name('unit-locators.index');
@@ -107,4 +110,19 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/unit-locators/project/{projectId}/sync-axis-locator', [ProjectUnitLocatorController::class, 'syncAxisLocator'])->name('unit-locators.sync-axis-locator');
     Route::post('/unit-locators/project/{projectId}/bulk-sync-locator', [ProjectUnitLocatorController::class, 'bulkSyncLocator'])->name('unit-locators.bulk-sync-locator');
     Route::get('/unit-locators/project/{projectId}/axis-locators', [ProjectUnitLocatorController::class, 'getAxisLocators'])->name('unit-locators.axis-locators');
+
+    // Bản đồ 3D (Tách riêng khỏi Chỉ căn Dự án)
+    Route::get('/map-3d', [ProjectMapConfigController::class, 'index'])->name('map-3d.index');
+    Route::get('/map-3d/project/{projectId}', [ProjectMapConfigController::class, 'edit'])->name('map-3d.edit');
+    Route::post('/map-3d/project/{projectId}', [ProjectMapConfigController::class, 'update'])->name('map-3d.update');
+
+    // Legacy redirect for old map-3d URL
+    Route::get('/unit-locators/project/{projectId}/map-3d', function ($projectId) {
+        return redirect()->route('admin.map-3d.edit', $projectId);
+    })->name('unit-locators.map-3d');
+    Route::post('/unit-locators/project/{projectId}/map-3d', [ProjectMapConfigController::class, 'update'])->name('unit-locators.map-3d.update');
+
+    // Cấu hình Bảng Hàng Online (Tách riêng khỏi Chỉ căn Dự án)
+    Route::get('/online-inventory', [ProjectUnitLocatorController::class, 'onlineInventoryIndex'])->name('online-inventory.index');
+    Route::get('/online-inventory/project/{projectId}', [ProjectUnitLocatorController::class, 'onlineInventoryEdit'])->name('online-inventory.edit');
 });

@@ -74,10 +74,15 @@
                                 </p>
                                 <div class="flex flex-wrap gap-1.5 min-h-[40px]">
                                     @forelse ($db->shared_tables ?? [] as $table)
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-mono font-semibold border border-indigo-100">
+                                        <button
+                                            type="button"
+                                            @click="openDataDrawer({{ json_encode(['id' => $db->id, 'name' => $db->name, 'database' => $db->database, 'shared_tables' => $db->shared_tables ?? []]) }}, '{{ $table }}')"
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-mono font-semibold border border-indigo-100 hover:border-indigo-300 transition cursor-pointer"
+                                            title="Xem dữ liệu bảng {{ $table }}"
+                                        >
                                             <i class="fa-solid fa-table text-[10px] text-indigo-400"></i>
                                             <span>{{ $table }}</span>
-                                        </span>
+                                        </button>
                                     @empty
                                         <span class="text-slate-400 text-xs italic">Chưa chỉ định bảng nào.</span>
                                     @endforelse
@@ -87,15 +92,29 @@
 
                         <!-- Card Action Buttons -->
                         <div class="pt-4 border-t border-slate-100 mt-5 flex items-center justify-between gap-2">
-                            <button 
-                                type="button" 
-                                @click="testExistingDb('{{ $db->host }}', '{{ $db->port }}', '{{ $db->database }}', '{{ $db->username }}', '{{ $db->password }}')" 
-                                class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1.5 p-1.5 rounded-lg hover:bg-blue-50 transition"
-                                title="Kiểm tra kết nối trực tiếp"
-                            >
-                                <i class="fa-solid fa-plug text-xs"></i>
-                                <span>Test kết nối</span>
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button 
+                                    type="button" 
+                                    @click="testExistingDb('{{ $db->host }}', '{{ $db->port }}', '{{ $db->database }}', '{{ $db->username }}', '{{ $db->password }}')" 
+                                    class="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-blue-50 transition"
+                                    title="Kiểm tra kết nối trực tiếp"
+                                >
+                                    <i class="fa-solid fa-plug text-xs"></i>
+                                    <span>Test kết nối</span>
+                                </button>
+
+                                @if (!empty($db->shared_tables))
+                                    <button
+                                        type="button"
+                                        @click="openDataDrawer({{ json_encode(['id' => $db->id, 'name' => $db->name, 'database' => $db->database, 'shared_tables' => $db->shared_tables ?? []]) }})"
+                                        class="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50/70 hover:bg-indigo-100 transition"
+                                        title="Hiển thị danh sách dữ liệu bảng dùng chung"
+                                    >
+                                        <i class="fa-solid fa-table-list text-xs"></i>
+                                        <span>Xem dữ liệu</span>
+                                    </button>
+                                @endif
+                            </div>
 
                             <div class="flex items-center gap-1">
                                 <!-- Toggle Active Status Form -->
@@ -326,6 +345,278 @@
             </div>
         </div>
 
+        <!-- Shared Table Data Slide-over Drawer (Right to Left) -->
+        <div
+            x-show="drawerOpen"
+            x-cloak
+            class="fixed inset-0 z-50 overflow-hidden"
+            aria-labelledby="drawer-title"
+            role="dialog"
+            aria-modal="true"
+            @keydown.escape.window="if (drawerOpen) closeDrawer()"
+        >
+            <!-- Backdrop -->
+            <div
+                x-show="drawerOpen"
+                x-transition:enter="transition-opacity ease-out duration-300"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="transition-opacity ease-in duration-200"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+                @click="closeDrawer()"
+            ></div>
+
+            <!-- Slide-over Panel -->
+            <div class="fixed inset-y-0 right-0 flex max-w-full pl-8 sm:pl-14">
+                <div
+                    x-show="drawerOpen"
+                    x-transition:enter="transform transition ease-out duration-300"
+                    x-transition:enter-start="translate-x-full"
+                    x-transition:enter-end="translate-x-0"
+                    x-transition:leave="transform transition ease-in duration-200"
+                    x-transition:leave-start="translate-x-0"
+                    x-transition:leave-end="translate-x-full"
+                    class="w-screen max-w-5xl bg-white shadow-2xl border-l border-slate-200 flex flex-col h-full"
+                >
+                    <!-- Drawer Header -->
+                    <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70 shrink-0">
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center text-base shrink-0">
+                                    <i class="fa-solid fa-table-list"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <h3 id="drawer-title" class="text-base font-bold text-slate-900 truncate" x-text="drawerDb.name || 'Dữ liệu bảng dùng chung'"></h3>
+                                        <span class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-100" x-text="drawerDb.database"></span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-0.5">
+                                        Đang xem dữ liệu bảng: <span class="font-mono font-bold text-indigo-600" x-text="drawerTable"></span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                @click="closeDrawer()"
+                                class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition shrink-0"
+                                title="Đóng (Esc)"
+                            >
+                                <i class="fa-solid fa-xmark text-base"></i>
+                            </button>
+                        </div>
+
+                        <!-- Shared Tables Switcher Tabs -->
+                        <div x-show="drawerDb.shared_tables && drawerDb.shared_tables.length > 0" class="flex items-center gap-1.5 mt-3 overflow-x-auto pb-1">
+                            <template x-for="tbl in drawerDb.shared_tables" :key="tbl">
+                                <button
+                                    type="button"
+                                    @click="switchDrawerTable(tbl)"
+                                    :class="drawerTable === tbl
+                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition shrink-0"
+                                >
+                                    <i class="fa-solid fa-table text-[10px]"></i>
+                                    <span x-text="tbl"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Drawer Toolbar -->
+                    <div class="px-6 py-3 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <div class="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+                            <div class="relative flex-1">
+                                <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+                                <input
+                                    type="text"
+                                    x-model="drawerSearch"
+                                    @keydown.enter.prevent="searchTableData()"
+                                    placeholder="Tìm kiếm trong bảng..."
+                                    class="w-full pl-8 pr-8 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+                                >
+                                <button
+                                    type="button"
+                                    x-show="drawerSearch.length > 0"
+                                    @click="drawerSearch = ''; searchTableData()"
+                                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    title="Xóa từ khóa"
+                                >
+                                    <i class="fa-solid fa-circle-xmark text-xs"></i>
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                @click="searchTableData()"
+                                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shrink-0"
+                            >
+                                Tìm
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-xs text-slate-500 font-medium">
+                                Tổng: <strong class="text-slate-800" x-text="drawerPagination.total"></strong> dòng
+                            </span>
+
+                            <select
+                                x-model.number="drawerPagination.per_page"
+                                @change="drawerPagination.current_page = 1; fetchTableData()"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                title="Số dòng mỗi trang"
+                            >
+                                <option value="15">15 / trang</option>
+                                <option value="30">30 / trang</option>
+                                <option value="50">50 / trang</option>
+                                <option value="100">100 / trang</option>
+                            </select>
+
+                            <button
+                                type="button"
+                                @click="fetchTableData()"
+                                :disabled="drawerLoading"
+                                class="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-50 transition"
+                                title="Tải lại dữ liệu"
+                            >
+                                <i class="fa-solid fa-arrows-rotate text-xs" :class="{ 'fa-spin': drawerLoading }"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Drawer Body -->
+                    <div class="flex-1 overflow-auto bg-slate-50/40 relative">
+                        <!-- Loading Overlay -->
+                        <div x-show="drawerLoading" class="absolute inset-0 bg-white/75 backdrop-blur-[1px] z-20 flex flex-col items-center justify-center gap-2">
+                            <i class="fa-solid fa-circle-notch fa-spin text-2xl text-indigo-600"></i>
+                            <span class="text-xs font-semibold text-slate-600">Đang tải dữ liệu bảng...</span>
+                        </div>
+
+                        <!-- Error State -->
+                        <div x-show="drawerError && !drawerLoading" class="p-8 text-center">
+                            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl mx-auto mb-3">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-900">Không thể tải dữ liệu</h4>
+                            <p class="text-xs text-rose-600 mt-1 max-w-md mx-auto" x-text="drawerError"></p>
+                            <button
+                                type="button"
+                                @click="fetchTableData()"
+                                class="mt-4 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+                            >
+                                Thử lại
+                            </button>
+                        </div>
+
+                        <!-- Empty State -->
+                        <div x-show="!drawerError && !drawerLoading && drawerRows.length === 0" class="p-12 text-center">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-xl mx-auto mb-3">
+                                <i class="fa-solid fa-inbox"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-slate-800">Không có dữ liệu</h4>
+                            <p class="text-xs text-slate-500 mt-1">Bảng này hiện chưa có bản ghi nào hoặc không khớp từ khóa tìm kiếm.</p>
+                        </div>
+
+                        <!-- Data Table -->
+                        <div x-show="!drawerError && drawerColumns.length > 0 && drawerRows.length > 0" class="min-w-full inline-block align-middle">
+                            <table class="min-w-full border-collapse text-left">
+                                <thead class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 w-10 text-center border-r border-slate-200/70">#</th>
+                                        <template x-for="col in drawerColumns" :key="col">
+                                            <th class="px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 font-mono whitespace-nowrap border-r border-slate-200/70 last:border-r-0" x-text="col"></th>
+                                        </template>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <template x-for="(row, rowIndex) in drawerRows" :key="rowIndex">
+                                        <tr
+                                            @click="selectedRow = (selectedRow === row ? null : row)"
+                                            :class="selectedRow === row ? 'bg-indigo-50/70' : 'hover:bg-slate-50'"
+                                            class="cursor-pointer transition"
+                                            title="Bấm để xem chi tiết dòng"
+                                        >
+                                            <td class="px-3 py-2.5 text-[11px] text-slate-400 font-mono text-center border-r border-slate-100" x-text="(drawerPagination.from || 1) + rowIndex"></td>
+                                            <template x-for="col in drawerColumns" :key="col">
+                                                <td class="px-3.5 py-2.5 text-xs text-slate-700 border-r border-slate-100 last:border-r-0 max-w-[260px]">
+                                                    <template x-if="row[col] === null || row[col] === undefined">
+                                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-400 font-mono text-[10px]">NULL</span>
+                                                    </template>
+                                                    <template x-if="row[col] !== null && row[col] !== undefined">
+                                                        <div class="truncate font-mono text-[11px]" :title="formatCellValue(row[col])" x-text="formatCellValue(row[col])"></div>
+                                                    </template>
+                                                </td>
+                                            </template>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Selected Row Detail Inspector (Collapsible) -->
+                    <div x-show="selectedRow" x-transition class="border-t border-indigo-200 bg-indigo-50/40 px-6 py-3 max-h-56 overflow-y-auto shrink-0">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-indigo-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-info"></i>
+                                Chi tiết bản ghi đang chọn
+                            </span>
+                            <button type="button" @click="selectedRow = null" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">
+                                Đóng chi tiết
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <template x-for="col in drawerColumns" :key="'detail-' + col">
+                                <div class="bg-white rounded-lg border border-slate-200/80 p-2">
+                                    <div class="text-[10px] font-mono font-bold text-slate-400 uppercase" x-text="col"></div>
+                                    <div class="mt-0.5 text-slate-800 font-mono text-[11px] break-all whitespace-pre-wrap max-h-24 overflow-y-auto" x-text="selectedRow && selectedRow[col] !== null && selectedRow[col] !== undefined ? formatCellValue(selectedRow[col]) : 'NULL'"></div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Drawer Footer (Pagination) -->
+                    <div class="px-6 py-3 border-t border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <div class="text-xs text-slate-500">
+                            Hiển thị
+                            <strong class="text-slate-800" x-text="drawerPagination.from"></strong>
+                            –
+                            <strong class="text-slate-800" x-text="drawerPagination.to"></strong>
+                            trong tổng số
+                            <strong class="text-slate-800" x-text="drawerPagination.total"></strong>
+                            bản ghi
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="goToDrawerPage(drawerPagination.current_page - 1)"
+                                :disabled="drawerPagination.current_page <= 1 || drawerLoading"
+                                class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                            >
+                                <i class="fa-solid fa-chevron-left text-[10px] mr-1"></i> Trước
+                            </button>
+
+                            <span class="px-3 py-1.5 text-xs font-semibold text-slate-600">
+                                Trang <strong class="text-slate-900" x-text="drawerPagination.current_page"></strong> / <span x-text="drawerPagination.last_page"></span>
+                            </span>
+
+                            <button
+                                type="button"
+                                @click="goToDrawerPage(drawerPagination.current_page + 1)"
+                                :disabled="drawerPagination.current_page >= drawerPagination.last_page || drawerLoading"
+                                class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                            >
+                                Sau <i class="fa-solid fa-chevron-right text-[10px] ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
 @endsection
@@ -339,6 +630,28 @@
             updateUrl: '',
             loadingTables: false,
             availableTables: [],
+            drawerOpen: false,
+            drawerLoading: false,
+            drawerError: '',
+            drawerDb: {
+                id: null,
+                name: '',
+                database: '',
+                shared_tables: [],
+            },
+            drawerTable: '',
+            drawerSearch: '',
+            drawerColumns: [],
+            drawerRows: [],
+            selectedRow: null,
+            drawerPagination: {
+                total: 0,
+                current_page: 1,
+                last_page: 1,
+                per_page: 15,
+                from: 0,
+                to: 0,
+            },
             formData: {
                 name: '',
                 host: '127.0.0.1',
@@ -481,6 +794,117 @@
                 .catch(err => {
                     Toast.fire({ icon: 'error', title: 'Lỗi kiểm tra kết nối!' });
                 });
+            },
+
+            // Mở slide-over drawer xem dữ liệu bảng dùng chung
+            openDataDrawer(db, initialTable = null) {
+                const tables = Array.isArray(db.shared_tables) ? db.shared_tables : [];
+                if (tables.length === 0) {
+                    Toast.fire({ icon: 'warning', title: 'Database này chưa cấu hình bảng dùng chung nào.' });
+                    return;
+                }
+
+                this.drawerDb = {
+                    id: db.id,
+                    name: db.name || '',
+                    database: db.database || '',
+                    shared_tables: tables,
+                };
+                this.drawerTable = initialTable && tables.includes(initialTable) ? initialTable : tables[0];
+                this.drawerSearch = '';
+                this.drawerError = '';
+                this.drawerColumns = [];
+                this.drawerRows = [];
+                this.selectedRow = null;
+                this.drawerPagination = {
+                    total: 0,
+                    current_page: 1,
+                    last_page: 1,
+                    per_page: 15,
+                    from: 0,
+                    to: 0,
+                };
+                this.drawerOpen = true;
+                this.fetchTableData();
+            },
+
+            closeDrawer() {
+                this.drawerOpen = false;
+                this.selectedRow = null;
+            },
+
+            switchDrawerTable(tbl) {
+                if (this.drawerTable === tbl) return;
+                this.drawerTable = tbl;
+                this.drawerSearch = '';
+                this.drawerPagination.current_page = 1;
+                this.selectedRow = null;
+                this.fetchTableData();
+            },
+
+            searchTableData() {
+                this.drawerPagination.current_page = 1;
+                this.selectedRow = null;
+                this.fetchTableData();
+            },
+
+            goToDrawerPage(page) {
+                if (page < 1 || page > this.drawerPagination.last_page || this.drawerLoading) return;
+                this.drawerPagination.current_page = page;
+                this.selectedRow = null;
+                this.fetchTableData();
+            },
+
+            fetchTableData() {
+                if (!this.drawerDb.id || !this.drawerTable) return;
+
+                this.drawerLoading = true;
+                this.drawerError = '';
+
+                const baseUrl = '{{ route('admin.databases.table-data', ':id') }}'.replace(':id', this.drawerDb.id);
+                const params = new URLSearchParams({
+                    table: this.drawerTable,
+                    page: this.drawerPagination.current_page,
+                    per_page: this.drawerPagination.per_page,
+                });
+                if (this.drawerSearch.trim() !== '') {
+                    params.set('search', this.drawerSearch.trim());
+                }
+
+                fetch(`${baseUrl}?${params.toString()}`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    }
+                })
+                .then(res => res.json().then(data => ({ ok: res.ok, data })))
+                .then(({ ok, data }) => {
+                    this.drawerLoading = false;
+                    if (ok && data.success) {
+                        this.drawerColumns = data.columns || [];
+                        this.drawerRows = data.rows || [];
+                        this.drawerPagination = {
+                            total: data.total ?? 0,
+                            current_page: data.current_page ?? 1,
+                            last_page: data.last_page ?? 1,
+                            per_page: data.per_page ?? 15,
+                            from: data.from ?? 0,
+                            to: data.to ?? 0,
+                        };
+                    } else {
+                        this.drawerError = data.message || 'Không thể tải dữ liệu bảng.';
+                    }
+                })
+                .catch(() => {
+                    this.drawerLoading = false;
+                    this.drawerError = 'Lỗi kết nối mạng khi tải dữ liệu bảng.';
+                });
+            },
+
+            formatCellValue(val) {
+                if (val === null || val === undefined) return 'NULL';
+                if (typeof val === 'object') return JSON.stringify(val);
+                return String(val);
             }
         }
     }

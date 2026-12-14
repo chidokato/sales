@@ -3,17 +3,6 @@
 @section('title', 'Tạo & Quản lý Chỉ căn Dự án')
 @section('page-title', 'Tạo & Quản lý Chỉ căn Dự án')
 
-@section('header-actions')
-    <a 
-        href="{{ route('admin.databases.index') }}" 
-        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition"
-        title="Cấu hình Database Dùng chung"
-    >
-        <i class="fa-solid fa-database text-blue-500 text-xs"></i>
-        <span>Cấu hình DB Dùng chung</span>
-    </a>
-@endsection
-
 @section('content')
 <div class="space-y-6" x-data="{ viewMode: 'table' }">
 
@@ -31,57 +20,6 @@
         </div>
     </div>
     @endif
-
-    <!-- KPI Summary Stats -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <!-- Stat 1: Tổng số dự án -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                <i class="fa-solid fa-city text-xl"></i>
-            </div>
-            <div class="overflow-hidden">
-                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Dự án BĐS</span>
-                <span class="text-2xl font-black text-slate-800 tracking-tight">{{ number_format($totalProjectsCount) }}</span>
-                <span class="text-[11px] text-slate-500 block truncate">Từ bảng posts DB dùng chung</span>
-            </div>
-        </div>
-
-        <!-- Stat 2: Tổng số chỉ căn -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                <i class="fa-solid fa-layer-group text-xl"></i>
-            </div>
-            <div class="overflow-hidden">
-                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Tổng ảnh chỉ căn</span>
-                <span class="text-2xl font-black text-slate-800 tracking-tight">{{ number_format($totalUnitsInSystem) }}</span>
-                <span class="text-[11px] text-indigo-600 font-semibold block truncate">Đã tạo trong hệ thống</span>
-            </div>
-        </div>
-
-        <!-- Stat 3: Dự án đã cấu hình chỉ căn -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                <i class="fa-solid fa-circle-check text-xl"></i>
-            </div>
-            <div class="overflow-hidden">
-                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Dự án đã có chỉ căn</span>
-                <span class="text-2xl font-black text-slate-800 tracking-tight">{{ number_format($projectsWithUnitsCount) }}</span>
-                <span class="text-[11px] text-emerald-600 font-semibold block truncate">Dự án sẵn sàng bán hàng</span>
-            </div>
-        </div>
-
-        <!-- Stat 4: Căn hộ còn trống -->
-        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition">
-            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                <i class="fa-solid fa-door-open text-xl"></i>
-            </div>
-            <div class="overflow-hidden">
-                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Căn còn trống</span>
-                <span class="text-2xl font-black text-slate-800 tracking-tight">{{ number_format($availableUnitsCount) }}</span>
-                <span class="text-[11px] text-amber-600 font-semibold block truncate">Sẵn sàng giao dịch</span>
-            </div>
-        </div>
-    </div>
 
     <!-- Search & Filter Controls -->
     <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
@@ -132,30 +70,6 @@
                 >
                     Chưa có chỉ căn
                 </a>
-            </div>
-
-            <!-- View Mode Toggle: Table (default) vs Grid -->
-            <div class="flex items-center gap-1 p-1 bg-slate-100 rounded-xl shrink-0">
-                <button 
-                    type="button" 
-                    @click="viewMode = 'table'" 
-                    :class="viewMode === 'table' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
-                    title="Hiển thị dạng Bảng (Table - mỗi căn 1 dòng)"
-                >
-                    <i class="fa-solid fa-table-list"></i>
-                    <span class="hidden sm:inline">Bảng</span>
-                </button>
-                <button 
-                    type="button" 
-                    @click="viewMode = 'grid'" 
-                    :class="viewMode === 'grid' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
-                    title="Hiển thị dạng Thẻ (Grid)"
-                >
-                    <i class="fa-solid fa-border-all"></i>
-                    <span class="hidden sm:inline">Lưới</span>
-                </button>
             </div>
         </div>
     </div>

@@ -495,6 +495,123 @@ class ProjectUnitLocatorController extends Controller
     }
 
     /**
+     * Danh sách dự án để chọn cấu hình Bảng Hàng Online (Google Sheet Live Sync)
+     */
+    public function onlineInventoryIndex(Request $request)
+    {
+        $search = trim($request->input('search', ''));
+        $filter = $request->input('filter', 'all'); // all, configured, unconfigured
+        $page = (int) $request->input('page', 1);
+        $perPage = (int) $request->input('per_page', 20);
+
+        $dbError = null;
+        $projects = collect();
+        $totalProjectsCount = 0;
+
+        $configs = ProjectInventoryConfig::all()->keyBy('project_id');
+        $configuredCount = $configs->count();
+        $activeCount = $configs->where('is_active', true)->count();
+
+        try {
+            $query = SharedDatabase::table('posts');
+            try {
+                $query = $query->where(function ($q) {
+                    $q->where('sort_by', 'Product')
+                      ->orWhereNull('sort_by');
+                });
+            } catch (Exception $e) {
+                // Ignore if sort_by column does not exist
+            }
+
+            if (!empty($search)) {
+                $query = $query->where(function ($q) use ($search) {
+                    $q->where('name', 'LIKE', "%{$search}%")
+                      ->orWhere('slug', 'LIKE', "%{$search}%")
+                      ->orWhere('address', 'LIKE', "%{$search}%");
+                });
+            }
+
+            $rawProjects = $query->select([
+                'id', 'name', 'slug', 'img', 'address', 'status', 'created_at',
+            ])->orderBy('id', 'desc')->get();
+
+            $allProjects = $rawProjects->map(function ($p) use ($configs) {
+                $p->inventory_config = $configs->get($p->id);
+                return $p;
+            })->sort(function ($a, $b) {
+                $pa = $a->inventory_config ? ($a->inventory_config->is_active ? 2 : 1) : 0;
+                $pb = $b->inventory_config ? ($b->inventory_config->is_active ? 2 : 1) : 0;
+                if ($pa !== $pb) {
+                    return $pb <=> $pa;
+                }
+                return $b->id <=> $a->id;
+            })->values();
+
+            if ($filter === 'configured') {
+                $filtered = $allProjects->filter(fn($p) => $p->inventory_config !== null);
+            } elseif ($filter === 'unconfigured') {
+                $filtered = $allProjects->filter(fn($p) => $p->inventory_config === null);
+            } else {
+                $filtered = $allProjects;
+            }
+
+            $totalProjectsCount = $allProjects->count();
+            $totalFiltered = $filtered->count();
+
+            $itemsForCurrentPage = $filtered->slice(($page - 1) * $perPage, $perPage)->values();
+            $projects = new LengthAwarePaginator(
+                $itemsForCurrentPage,
+                $totalFiltered,
+                $perPage,
+                $page,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } catch (Exception $e) {
+            $dbError = $e->getMessage();
+        }
+
+        return view('admin.online-inventory.index', compact(
+            'projects',
+            'search',
+            'filter',
+            'dbError',
+            'totalProjectsCount',
+            'configuredCount',
+            'activeCount'
+        ));
+    }
+
+    /**
+     * Hiển thị trang cấu hình Bảng Hàng Online cho một dự án
+     */
+    public function onlineInventoryEdit($projectId)
+    {
+        $project = null;
+        try {
+            $project = SharedDatabase::table('posts')->where('id', $projectId)->first();
+        } catch (Exception $e) {
+            // Fallback below
+        }
+
+        if (!$project) {
+            $sample = ProjectUnitLocator::where('project_id', $projectId)->first();
+            if (!$sample) {
+                return redirect()->route('admin.online-inventory.index')
+                    ->with('error', 'Không tìm thấy dự án có ID #' . $projectId);
+            }
+            $project = (object) [
+                'id' => $projectId,
+                'name' => $sample->project_name ?: 'Dự án #' . $projectId,
+                'address' => 'Việt Nam',
+            ];
+        }
+
+        $inventoryConfig = ProjectInventoryConfig::where('project_id', $projectId)->first();
+
+        return view('admin.online-inventory.edit', compact('project', 'inventoryConfig'));
+    }
+
+    /**
      * Lưu cấu hình Bảng Hàng Online (Google Sheet Drive)
      */
     public function saveInventoryConfig(Request $request, $projectId)
@@ -1846,13 +1963,23 @@ class ProjectUnitLocatorController extends Controller
 
         foreach ($candidates as $filePath) {
             if (File::exists($filePath) && is_file($filePath)) {
-                $mimeType = File::mimeType($filePath) ?: 'image/png';
+                $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+                $mimeType = match ($ext) {
+                    'glb' => 'model/gltf-binary',
+                    'gltf' => 'model/gltf+json',
+                    default => File::mimeType($filePath) ?: 'image/png',
+                };
                 return response()->file($filePath, [
                     'Content-Type' => $mimeType,
                     'Cache-Control' => 'public, max-age=86400',
                     'Access-Control-Allow-Origin' => '*',
                 ]);
             }
+        }
+
+        $ext = strtolower(pathinfo($cleanPath, PATHINFO_EXTENSION));
+        if (in_array($ext, ['glb', 'gltf'], true)) {
+            abort(404, '3D model not found');
         }
 
         return $this->projectImageProxy('default.jpg');

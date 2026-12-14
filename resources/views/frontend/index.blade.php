@@ -23,6 +23,12 @@
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+    <!-- Mapbox GL JS & Three.js (3D Map) -->
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.3.0/mapbox-gl.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+
     <script>
         tailwind.config = {
             theme: {
@@ -166,6 +172,20 @@
                                 <i class="fa-solid fa-map-location-dot text-sm w-5 text-center group-hover:text-amber-400 transition" :class="activeMenu === 'locator' ? 'text-white' : 'text-amber-400'"></i>
                                 <span class="whitespace-nowrap">Sơ đồ Chỉ căn BĐS</span>
                             </div>
+                        </button>
+
+                        <!-- Menu 2b: Bản đồ 3D Dự án -->
+                        <button 
+                            type="button" 
+                            @click="switchMenu('map3d')" 
+                            :class="activeMenu === 'map3d' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
+                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
+                        >
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid fa-cubes text-sm w-5 text-center group-hover:text-indigo-400 transition" :class="activeMenu === 'map3d' ? 'text-white' : 'text-indigo-400'"></i>
+                                <span class="whitespace-nowrap">Bản đồ 3D Dự án</span>
+                            </div>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">3D</span>
                         </button>
 
                         {{-- TẠM ẨN: Menu 3 - Bảng Hàng Trực Tuyến Live
@@ -358,12 +378,12 @@
                         <i class="fa-solid fa-bars text-sm"></i>
                     </button>
 
-                    <!-- KHI Ở MENU LOCATOR: HIỂN THỊ DỰ ÁN ĐANG CHỌN -->
-                    <div x-show="activeMenu === 'locator'" class="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <!-- KHI Ở MENU LOCATOR HOẶC MAP 3D: HIỂN THỊ DỰ ÁN ĐANG CHỌN -->
+                    <div x-show="activeMenu === 'locator' || activeMenu === 'map3d'" class="flex items-center gap-2 sm:gap-3 min-w-0">
                         <!-- Tên dự án & số căn -->
                         <div class="flex items-center gap-1.5 min-w-0">
                             <div class="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center text-xs shrink-0">
-                                <i class="fa-solid fa-compass-drafting text-[11px]"></i>
+                                <i class="text-[11px]" :class="activeMenu === 'map3d' ? 'fa-solid fa-cubes text-indigo-600' : 'fa-solid fa-compass-drafting'"></i>
                             </div>
                             <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight truncate" x-text="currentProject.name"></h2>
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-700 shrink-0">
@@ -373,7 +393,7 @@
                     </div>
 
                     <!-- KHI Ở CÁC MENU KHÁC: HIỂN THỊ ICON & TIÊU ĐỀ MENU THÔNG THƯỜNG -->
-                    <div x-show="activeMenu !== 'locator'" class="flex items-center gap-2 truncate">
+                    <div x-show="activeMenu !== 'locator' && activeMenu !== 'map3d'" class="flex items-center gap-2 truncate">
                         <div class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs shrink-0">
                             <template x-if="activeMenu === 'projects'"><i class="fa-solid fa-city"></i></template>
                             <template x-if="activeMenu === 'inventory'"><i class="fa-solid fa-table-cells-large"></i></template>
@@ -387,8 +407,20 @@
                     </div>
                 </div>
 
-                <!-- Thao tác nhanh bên phải header: Đổi dự án, Hotline, Tư vấn -->
+                <!-- Thao tác nhanh bên phải header: Đổi dự án -->
                 <div class="flex items-center gap-2 shrink-0">
+                    <div x-show="activeMenu === 'locator' || activeMenu === 'map3d'" class="flex items-center gap-1.5">
+                        <span class="hidden sm:inline text-[11px] font-semibold text-slate-400">Dự án:</span>
+                        <select
+                            :value="currentProject.id"
+                            @change="switchProjectFromHeader($event.target.value)"
+                            class="max-w-[170px] sm:max-w-[230px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-white px-2.5 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
+                        >
+                            @foreach($projects as $proj)
+                                <option value="{{ $proj->id }}">{{ $proj->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 {{--
                     <!-- Nút Hotline -->
                     <a 
@@ -1435,6 +1467,98 @@
                 </div>
 
                 <!-- ============================================================== -->
+                <!-- MENU 2B: BẢN ĐỒ 3D DỰ ÁN (MAPBOX GL JS + THREEBOX)            -->
+                <!-- ============================================================== -->
+                <div x-show="activeMenu === 'map3d'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full flex flex-col min-h-0 overflow-hidden">
+                    <div class="relative flex-1 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-900 min-h-[480px]">
+                        <!-- Token Missing Prompt -->
+                        <template x-if="map3dReady && !map3dToken">
+                            <div class="absolute inset-0 z-30 bg-slate-900/90 flex items-center justify-center p-6 text-center">
+                                <div class="max-w-md bg-white rounded-2xl p-5 space-y-3 shadow-xl">
+                                    <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                                        <i class="fa-solid fa-key"></i>
+                                    </div>
+                                    <h4 class="text-sm font-bold text-slate-800">Chưa cấu hình MAPBOX_ACCESS_TOKEN</h4>
+                                    <p class="text-xs text-slate-500">
+                                        Vui lòng thêm <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">MAPBOX_ACCESS_TOKEN</code> vào file <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">.env</code> hoặc dán tạm token bên dưới để trải nghiệm Bản đồ 3D:
+                                    </p>
+                                    <div class="flex gap-2">
+                                        <input type="text" x-model="map3dTempToken" placeholder="pk.eyJ1Ijoi..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono">
+                                        <button type="button" @click="applyFrontendMapToken()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Áp dụng</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Loading Overlay -->
+                        <div x-show="map3dLoading" class="absolute inset-0 z-20 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center">
+                            <div class="bg-white/95 px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-bold text-slate-700">
+                                <i class="fa-solid fa-spinner fa-spin text-blue-600"></i>
+                                <span>Đang tải bản đồ 3D dự án...</span>
+                            </div>
+                        </div>
+
+                        <!-- Top-Left Overlay: Quỹ căn pill -->
+                        <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                @click="switchMenu('locator')"
+                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white text-slate-800 shadow-lg border border-slate-200/80 backdrop-blur text-xs font-bold transition transform hover:scale-[1.02]"
+                                title="Xem danh sách quỹ căn chi tiết"
+                            >
+                                <span class="text-slate-600">Quỹ căn</span>
+                                <span class="text-slate-300">•</span>
+                                <span class="text-emerald-600 font-extrabold">
+                                    Còn <span x-text="map3dAvailableCount">0</span> căn
+                                </span>
+                                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                            </button>
+
+                            <div class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-full bg-slate-900/75 text-white backdrop-blur text-xs font-semibold shadow-md">
+                                <i class="fa-solid fa-building text-amber-400"></i>
+                                <span x-text="currentProject.name"></span>
+                            </div>
+                        </div>
+
+                        <!-- Top-Right Overlay: 2D/3D Toggle & Reset View -->
+                        <div class="absolute top-3 right-14 z-10 flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="toggleMap3dDimension()"
+                                class="px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 shadow-md border border-slate-200 text-xs font-extrabold transition"
+                                x-text="map3dIs3D ? '2D' : '3D'"
+                                title="Chuyển đổi góc nhìn 2D / 3D"
+                            ></button>
+                            <button
+                                type="button"
+                                @click="resetMap3dCamera()"
+                                class="px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 text-xs font-bold transition"
+                                title="Về góc nhìn mặc định của dự án"
+                            >
+                                <i class="fa-solid fa-crosshairs"></i>
+                            </button>
+                        </div>
+
+                        <!-- Bottom-Left Overlay: Nút Ẩn/Hiện khối xám -->
+                        <div class="absolute bottom-4 left-3 z-10 flex items-center bg-white/95 backdrop-blur p-1 rounded-xl shadow-lg border border-slate-200/80">
+                            <button
+                                type="button"
+                                @click="toggleMap3dBlocks()"
+                                :class="map3dShowBlocks ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1.5"
+                                title="Bật/tắt các khối nhà xám xung quanh"
+                            >
+                                <i class="fa-solid fa-cubes"></i>
+                                <span x-text="map3dShowBlocks ? 'Ẩn khối xám' : 'Hiện khối xám'"></span>
+                            </button>
+                        </div>
+
+                        <!-- Map Container -->
+                        <div id="frontend-map-3d" class="w-full h-full"></div>
+                    </div>
+                </div>
+
+                <!-- ============================================================== -->
                 <!-- MENU 4: BẢNG TÍNH VAY MUA NHÀ & LÃI SUẤT (LOAN CALCULATOR)      -->
                 <!-- ============================================================== -->
                 <div x-show="activeMenu === 'calculator'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full flex flex-col min-h-0 overflow-hidden space-y-2">
@@ -2437,6 +2561,16 @@
                 userProfileTab: 'info',
                 locatorSubTab: 'units',
                 isDownloadingPoster: false,
+                map3dReady: false,
+                map3dLoading: false,
+                map3dToken: @json(config('services.mapbox.token', '')),
+                map3dTempToken: '',
+                map3dAvailableCount: 0,
+                map3dConfig: null,
+                map3dIs3D: true,
+                map3dLoadedProjectId: null,
+                map3dStyle: 'mapbox://styles/mapbox/streets-v12',
+                map3dShowBlocks: true,
 
                 // Tiêu đề & mô tả cho từng menu
                 menuTitles: {
@@ -2447,6 +2581,10 @@
                     locator: {
                         title: 'Sơ Đồ & Chỉ Căn Bất Động Sản',
                         desc: 'Tương tác trực quan 2D/3D, tra cứu chi tiết từng căn hộ'
+                    },
+                    map3d: {
+                        title: 'Bản Đồ 3D Dự Án Bất Động Sản',
+                        desc: 'Trải nghiệm không gian 3D thực tế, vị trí và quỹ căn còn trống'
                     },
                     inventory: {
                         title: 'Bảng Hàng & Tra Cứu Trực Tuyến',
@@ -2635,6 +2773,10 @@
                         this.selectedUnit = this.unitsList[0];
                     }
 
+                    if (this.activeMenu === 'map3d') {
+                        this.$nextTick(() => this.loadFrontendMap3d());
+                    }
+
                     // Tính bảng vay mặc định
                     this.recalculateLoan();
 
@@ -2661,6 +2803,10 @@
                             }
                         }
 
+                        if (menuKey === 'map3d') {
+                            this.$nextTick(() => this.loadFrontendMap3d());
+                        }
+
                         // Cập nhật URL sạch không làm reload trang
                         const url = new URL(window.location);
                         url.searchParams.set('menu', menuKey);
@@ -2668,6 +2814,296 @@
 
                         // Cuộn lên đầu trang
                         window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                },
+
+                async loadFrontendMap3d() {
+                    const projectId = this.currentProject?.id;
+                    if (!projectId) return;
+
+                    if (!this.map3dToken) {
+                        const saved = localStorage.getItem('idc_mapbox_token_preview');
+                        if (saved) this.map3dToken = saved;
+                    }
+
+                    this.map3dLoading = true;
+                    try {
+                        const apiTemplate = @json(route('frontend.project.map-config', ['projectId' => '__PROJECT_ID__']));
+                        const apiUrl = apiTemplate.replace('__PROJECT_ID__', encodeURIComponent(projectId));
+                        const res = await fetch(apiUrl, { headers: { 'Accept': 'application/json' } });
+                        const data = await res.json();
+
+                        if (data.success) {
+                            this.map3dConfig = data.config;
+                            this.map3dAvailableCount = data.available_count ?? 0;
+                            if (!this.map3dToken && data.mapbox_token) {
+                                this.map3dToken = data.mapbox_token;
+                            }
+                        }
+                    } catch (err) {
+                        console.error('Error loading 3D map config:', err);
+                    } finally {
+                        this.map3dReady = true;
+                        this.map3dLoading = false;
+                    }
+
+                    if (this.map3dToken && this.map3dConfig) {
+                        this.$nextTick(() => this.renderFrontendMap3d(projectId));
+                    }
+                },
+
+                applyFrontendMapToken() {
+                    if (!this.map3dTempToken.trim()) return;
+                    this.map3dToken = this.map3dTempToken.trim();
+                    localStorage.setItem('idc_mapbox_token_preview', this.map3dToken);
+                    if (this.map3dConfig) {
+                        this.$nextTick(() => this.renderFrontendMap3d(this.currentProject.id));
+                    }
+                },
+
+                renderFrontendMap3d(projectId) {
+                    const cfg = this.map3dConfig;
+                    if (!cfg || !this.map3dToken) return;
+
+                    if (!window._idcFrontendMap3d) {
+                        window._idcFrontendMap3d = {
+                            map: null,
+                            camera: null,
+                            scene: null,
+                            renderer: null,
+                            buildingGroup: null,
+                        };
+                    }
+                    const engine = window._idcFrontendMap3d;
+
+                    const buildExclusionFilter = () => {
+                        return ['==', 'extrude', 'true'];
+                    };
+
+                    const loadBuildingIntoScene = () => {
+                        const currentCfg = this.map3dConfig;
+                        if (!engine.buildingGroup || !currentCfg?.model_url) return;
+                        const loader = new THREE.GLTFLoader();
+                        loader.load(
+                            currentCfg.model_url,
+                            (gltf) => {
+                                gltf.scene.traverse((child) => {
+                                    if (child.isMesh && child.material) {
+                                        child.material.side = THREE.DoubleSide;
+                                    }
+                                });
+                                while (engine.buildingGroup.children.length > 0) {
+                                    engine.buildingGroup.remove(engine.buildingGroup.children[0]);
+                                }
+                                engine.buildingGroup.add(gltf.scene);
+                                if (engine.map) engine.map.triggerRepaint();
+                            },
+                            undefined,
+                            (error) => console.error('Lỗi tải mô hình 3D (.glb):', error)
+                        );
+                    };
+
+                    if (engine.map) {
+                        engine.map.resize();
+                        engine.map.flyTo({
+                            center: [cfg.longitude, cfg.latitude],
+                            zoom: cfg.default_zoom || 16.2,
+                            pitch: cfg.default_pitch ?? 60,
+                            bearing: cfg.default_bearing ?? -20
+                        });
+                        if (engine.map.getLayer('3d-buildings-gray')) {
+                            engine.map.setFilter('3d-buildings-gray', buildExclusionFilter());
+                        }
+                        if (this.map3dLoadedProjectId !== projectId) {
+                            this.map3dLoadedProjectId = projectId;
+                            loadBuildingIntoScene();
+                        }
+                        return;
+                    }
+
+                    mapboxgl.accessToken = this.map3dToken;
+                    const map = new mapboxgl.Map({
+                        container: 'frontend-map-3d',
+                        style: this.map3dStyle,
+                        center: [cfg.longitude, cfg.latitude],
+                        zoom: cfg.default_zoom || 16.2,
+                        pitch: cfg.default_pitch ?? 60,
+                        bearing: cfg.default_bearing ?? -20,
+                        antialias: true
+                    });
+
+                    map.addControl(new mapboxgl.NavigationControl(), 'top-right');
+                    engine.map = map;
+                    this.map3dLoadedProjectId = projectId;
+                    this.map3dIs3D = (cfg.default_pitch ?? 60) > 0;
+
+                    const self = this;
+                    map.on('style.load', () => {
+                        try {
+                            map.addLayer({
+                                id: '3d-buildings-gray',
+                                source: 'composite',
+                                'source-layer': 'building',
+                                filter: buildExclusionFilter(),
+                                type: 'fill-extrusion',
+                                minzoom: 14,
+                                layout: {
+                                    visibility: self.map3dShowBlocks ? 'visible' : 'none'
+                                },
+                                paint: {
+                                    'fill-extrusion-color': '#d6d9de',
+                                    'fill-extrusion-height': ['get', 'height'],
+                                    'fill-extrusion-base': ['get', 'min_height'],
+                                    'fill-extrusion-opacity': 0.85
+                                }
+                            });
+                        } catch (e) {
+                            console.warn('3d-buildings-gray warning:', e);
+                        }
+
+                        map.addLayer({
+                            id: 'custom-3d-building',
+                            type: 'custom',
+                            renderingMode: '3d',
+                            onAdd: function (m, gl) {
+                                engine.camera = new THREE.Camera();
+                                engine.scene = new THREE.Scene();
+
+                                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
+                                hemiLight.position.set(0, 200, 0);
+                                engine.scene.add(hemiLight);
+
+                                const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.0);
+                                dirLight1.position.set(80, 140, 100);
+                                engine.scene.add(dirLight1);
+
+                                const dirLight2 = new THREE.DirectionalLight(0xdbeafe, 0.5);
+                                dirLight2.position.set(-80, 60, -80);
+                                engine.scene.add(dirLight2);
+
+                                engine.buildingGroup = new THREE.Group();
+                                engine.scene.add(engine.buildingGroup);
+
+                                engine.renderer = new THREE.WebGLRenderer({
+                                    canvas: m.getCanvas(),
+                                    context: gl,
+                                    antialias: true
+                                });
+                                engine.renderer.autoClear = false;
+                                engine.renderer.outputEncoding = THREE.sRGBEncoding;
+
+                                loadBuildingIntoScene();
+                            },
+                            render: function (gl, matrix) {
+                                const currentCfg = self.map3dConfig;
+                                if (!engine.renderer || !engine.scene || !engine.camera || !currentCfg) return;
+
+                                const mercator = mapboxgl.MercatorCoordinate.fromLngLat(
+                                    [Number(currentCfg.longitude), Number(currentCfg.latitude)],
+                                    Number(currentCfg.altitude) || 0
+                                );
+                                const baseScale = mercator.meterInMercatorCoordinateUnits();
+                                const s = baseScale * (Number(currentCfg.scale) || 1);
+
+                                const rad = Math.PI / 180;
+                                const rotX = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), (Number(currentCfg.rotation_x) || 0) * rad);
+                                const rotY = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), (Number(currentCfg.rotation_y) || 0) * rad);
+                                const rotZ = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 0, 1), (Number(currentCfg.rotation_z) || 0) * rad);
+
+                                const m = new THREE.Matrix4().fromArray(matrix);
+                                const l = new THREE.Matrix4()
+                                    .makeTranslation(mercator.x, mercator.y, mercator.z)
+                                    .scale(new THREE.Vector3(s, -s, s))
+                                    .multiply(rotZ)
+                                    .multiply(rotX)
+                                    .multiply(rotY);
+
+                                engine.camera.projectionMatrix = m.multiply(l);
+                                engine.renderer.resetState();
+                                engine.renderer.render(engine.scene, engine.camera);
+                                engine.map.triggerRepaint();
+                            }
+                        });
+                    });
+                },
+
+                toggleMap3dDimension() {
+                    const map = window._idcFrontendMap3d?.map;
+                    if (!map) return;
+                    this.map3dIs3D = !this.map3dIs3D;
+                    const targetPitch = this.map3dIs3D ? (this.map3dConfig?.default_pitch ?? 60) : 0;
+                    map.easeTo({ pitch: targetPitch, duration: 600 });
+                },
+
+                resetMap3dCamera() {
+                    const map = window._idcFrontendMap3d?.map;
+                    if (!map || !this.map3dConfig) return;
+                    const cfg = this.map3dConfig;
+                    this.map3dIs3D = (cfg.default_pitch ?? 60) > 0;
+                    map.flyTo({
+                        center: [cfg.longitude, cfg.latitude],
+                        zoom: cfg.default_zoom || 16.2,
+                        pitch: cfg.default_pitch ?? 60,
+                        bearing: cfg.default_bearing ?? -20,
+                        duration: 900
+                    });
+                },
+
+                toggleMap3dBlocks() {
+                    this.map3dShowBlocks = !this.map3dShowBlocks;
+                    const map = window._idcFrontendMap3d?.map;
+                    if (!map || !map.getLayer('3d-buildings-gray')) return;
+                    map.setLayoutProperty(
+                        '3d-buildings-gray',
+                        'visibility',
+                        this.map3dShowBlocks ? 'visible' : 'none'
+                    );
+                },
+
+                // Đổi dự án nhanh từ Header chung của Chỉ căn & Bản đồ 3D
+                async switchProjectFromHeader(projectId) {
+                    const id = Number(projectId);
+                    if (!id || id === Number(this.currentProject.id)) return;
+                    this.currentProject.id = id;
+
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('project_id', id);
+                    window.history.replaceState({}, '', url);
+
+                    try {
+                        const unitsApiTemplate = @json(route('frontend.project.units', ['projectId' => '__PROJECT_ID__']));
+                        const unitsApiUrl = unitsApiTemplate.replace('__PROJECT_ID__', encodeURIComponent(id));
+                        const response = await fetch(unitsApiUrl, { headers: { 'Accept': 'application/json' } });
+                        if (response.ok) {
+                            const data = await response.json();
+                            if (data.success) {
+                                this.unitsList = data.units;
+                                this.floorplansList = data.floorplans;
+                                this.templatesList = data.templates || [];
+                                this.stats = data.stats;
+                                this.availableBlocks = data.blocks;
+                                this.availableFloors = data.floors;
+                                this.availableTypes = data.unitTypes;
+                                this.availableAxes = data.axes;
+                                if (data.project) {
+                                    this.currentProject.name = data.project.name;
+                                }
+                                if (data.has_inventory !== undefined) {
+                                    this.hasInventoryActive = !!data.has_inventory;
+                                }
+                                this.selectedUnit = (this.unitsList && this.unitsList.length > 0) ? this.unitsList[0] : null;
+                                this.selectedFloorplan = (this.floorplansList && this.floorplansList.length > 0) ? this.floorplansList[0] : null;
+                                this.resetUnitFilters();
+                            }
+                        }
+                    } catch (error) {
+                        console.error('Error switching project from header:', error);
+                    }
+
+                    if (this.activeMenu === 'map3d') {
+                        this.loadFrontendMap3d();
+                    } else if (this.activeMenu === 'locator' && this.locatorSubTab === 'inventory' && this.hasInventoryActive) {
+                        this.loadProjectSheetInventory(id);
                     }
                 },
 

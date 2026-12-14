@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SharedDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PDO;
 use Exception;
@@ -173,6 +174,71 @@ class SharedDatabaseController extends Controller
                 'success' => false,
                 'message' => 'Lỗi khi đọc bảng: ' . $e->getMessage(),
                 'tables' => [],
+            ], 422);
+        }
+    }
+
+    /**
+     * Fetch paginated data of a shared table via AJAX.
+     */
+    public function fetchTableData(Request $request, $id)
+    {
+        $sharedDb = SharedDatabase::findOrFail($id);
+        $allowedTables = $sharedDb->shared_tables ?? [];
+
+        $table = trim((string) $request->query('table', $allowedTables[0] ?? ''));
+        if ($table === '' || !in_array($table, $allowedTables, true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Bảng không hợp lệ hoặc không nằm trong danh sách bảng được dùng chung.',
+            ], 422);
+        }
+
+        $perPage = max(5, min(100, (int) $request->query('per_page', 15)));
+        $page = max(1, (int) $request->query('page', 1));
+        $search = trim((string) $request->query('search', ''));
+
+        try {
+            $conn = $sharedDb->registerConnection();
+            $dbConn = DB::connection($conn);
+
+            $safeTable = str_replace('`', '``', $table);
+            $columnRows = $dbConn->select("SHOW COLUMNS FROM `{$safeTable}`");
+            $columns = array_map(fn ($col) => $col->Field, $columnRows);
+
+            $query = $dbConn->table($table);
+
+            if ($search !== '' && !empty($columns)) {
+                $query->where(function ($q) use ($columns, $search) {
+                    foreach ($columns as $col) {
+                        $q->orWhere($col, 'LIKE', '%' . $search . '%');
+                    }
+                });
+            }
+
+            // Order by first column desc if it looks like an id/primary key, otherwise natural order
+            if (!empty($columns) && in_array('id', $columns, true)) {
+                $query->orderByDesc('id');
+            }
+
+            $paginator = $query->paginate($perPage, ['*'], 'page', $page);
+
+            return response()->json([
+                'success' => true,
+                'table' => $table,
+                'columns' => $columns,
+                'rows' => $paginator->items(),
+                'total' => $paginator->total(),
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'from' => $paginator->firstItem() ?? 0,
+                'to' => $paginator->lastItem() ?? 0,
+            ]);
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể tải dữ liệu bảng: ' . $e->getMessage(),
             ], 422);
         }
     }

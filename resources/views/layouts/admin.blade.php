@@ -151,6 +151,24 @@
                     <span>Chỉ căn Dự án</span>
                 </a>
 
+                <!-- Bản đồ 3D -->
+                <a 
+                    href="{{ route('admin.map-3d.index') }}" 
+                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('admin.map-3d.*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}"
+                >
+                    <i class="fa-solid fa-cubes text-base w-5 text-center"></i>
+                    <span>Bản đồ 3D</span>
+                </a>
+
+                <!-- Cấu hình Bảng Hàng Online -->
+                <a 
+                    href="{{ route('admin.online-inventory.index') }}" 
+                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('admin.online-inventory.*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}"
+                >
+                    <i class="fa-solid fa-table-cells-large text-base w-5 text-center"></i>
+                    <span>Cấu hình Bảng Hàng Online</span>
+                </a>
+
                 <div class="pt-4 px-3 py-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                     Hệ thống
                 </div>
@@ -261,12 +279,6 @@
                         <i class="fa-solid fa-arrow-up-right-from-square text-xs text-blue-600"></i>
                         <span class="hidden md:inline">Xem Trang Người dùng</span>
                     </a>
-
-                    <!-- System Status Badge -->
-                    <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold mr-1">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>MySQL & Apache Active</span>
-                    </div>
 
                     @hasSection('header-actions')
                         <div class="flex items-center gap-2.5 sm:gap-3">

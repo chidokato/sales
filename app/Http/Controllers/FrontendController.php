@@ -8,6 +8,7 @@ use App\Models\ProjectUnitLocator;
 use App\Models\ProjectFloorplan;
 use App\Models\ProjectPerspective;
 use App\Models\ProjectTemplate;
+use App\Models\ProjectMapConfig;
 use App\Models\User;
 use App\Services\GoogleSheetInventoryService;
 use Illuminate\Support\Facades\Auth;
@@ -279,6 +280,71 @@ class FrontendController extends Controller
             'dbError',
             'sheetInventory'
         ));
+    }
+
+    /**
+     * API AJAX lấy cấu hình Bản đồ 3D & số lượng quỹ căn còn trống của dự án
+     */
+    public function getProjectMapConfig(int $projectId)
+    {
+        $config = ProjectMapConfig::where('project_id', $projectId)->first();
+
+        $availableCount = ProjectUnitLocator::where('project_id', $projectId)
+            ->where('status', 'available')
+            ->count();
+        $totalCount = ProjectUnitLocator::where('project_id', $projectId)->count();
+
+        $sampleUrl = route('admin.unit-locators.media', ['path' => 'models/sample-tower.glb']);
+
+        if (!$config) {
+            return response()->json([
+                'success' => true,
+                'has_custom_config' => false,
+                'mapbox_token' => config('services.mapbox.token', ''),
+                'available_count' => $availableCount,
+                'total_count' => $totalCount,
+                'config' => [
+                    'project_id' => $projectId,
+                    'longitude' => 105.7885,
+                    'latitude' => 20.9965,
+                    'altitude' => 0,
+                    'rotation_x' => 90,
+                    'rotation_y' => 0,
+                    'rotation_z' => 0,
+                    'scale' => 1,
+                    'default_zoom' => 16.2,
+                    'default_pitch' => 60,
+                    'default_bearing' => -20,
+                    'model_url' => $sampleUrl,
+                    'exclude_osm_bbox' => null,
+                    'is_active' => true,
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'has_custom_config' => true,
+            'mapbox_token' => config('services.mapbox.token', ''),
+            'available_count' => $availableCount,
+            'total_count' => $totalCount,
+            'config' => [
+                'project_id' => $config->project_id,
+                'longitude' => $config->longitude,
+                'latitude' => $config->latitude,
+                'altitude' => $config->altitude,
+                'rotation_x' => $config->rotation_x,
+                'rotation_y' => $config->rotation_y,
+                'rotation_z' => $config->rotation_z,
+                'scale' => $config->scale,
+                'default_zoom' => $config->default_zoom,
+                'default_pitch' => $config->default_pitch,
+                'default_bearing' => $config->default_bearing,
+                'model_url' => $config->model_url ?: $sampleUrl,
+                'exclude_osm_bbox' => $config->exclude_osm_bbox,
+                'is_active' => $config->is_active,
+            ],
+        ]);
     }
 
     /**
