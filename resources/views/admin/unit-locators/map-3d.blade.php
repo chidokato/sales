@@ -295,10 +295,24 @@ function adminMap3dEditor() {
                 this.$nextTick(() => this.initMap());
             }
         },
-        applyTempToken() {
-            if (!this.tempToken.trim()) return;
-            this.mapboxToken = this.tempToken.trim();
-            localStorage.setItem('idc_mapbox_token_preview', this.mapboxToken);
+        async applyTempToken() {
+            const token = this.tempToken.trim();
+            if (!token) return;
+            this.mapboxToken = token;
+            localStorage.setItem('idc_mapbox_token_preview', token);
+            try {
+                await fetch(@json(route('admin.settings.mapbox-token')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify({ mapbox_token: token })
+                });
+            } catch (e) {
+                console.warn('Could not persist Mapbox token:', e);
+            }
             this.$nextTick(() => this.initMap());
         },
         onFileSelected(event) {

@@ -276,7 +276,29 @@ class AdminController extends Controller
      */
     public function settings()
     {
-        return view('admin.settings');
+        $mapboxToken = \App\Models\ProjectMapConfig::getMapboxToken();
+        return view('admin.settings', compact('mapboxToken'));
+    }
+
+    /**
+     * Lưu Mapbox Access Token cho Bản đồ 3D từ Admin.
+     */
+    public function saveMapboxToken(Request $request)
+    {
+        $validated = $request->validate([
+            'mapbox_token' => 'nullable|string|max:500',
+        ]);
+
+        \App\Models\ProjectMapConfig::saveMapboxToken($validated['mapbox_token'] ?? '');
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã lưu Mapbox Access Token thành công!',
+            ]);
+        }
+
+        return back()->with('success', 'Đã lưu Mapbox Access Token thành công!');
     }
 
     /**

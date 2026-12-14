@@ -300,7 +300,7 @@ class FrontendController extends Controller
             return response()->json([
                 'success' => true,
                 'has_custom_config' => false,
-                'mapbox_token' => config('services.mapbox.token', ''),
+                'mapbox_token' => ProjectMapConfig::getMapboxToken(),
                 'available_count' => $availableCount,
                 'total_count' => $totalCount,
                 'config' => [
@@ -325,7 +325,7 @@ class FrontendController extends Controller
         return response()->json([
             'success' => true,
             'has_custom_config' => true,
-            'mapbox_token' => config('services.mapbox.token', ''),
+            'mapbox_token' => ProjectMapConfig::getMapboxToken(),
             'available_count' => $availableCount,
             'total_count' => $totalCount,
             'config' => [

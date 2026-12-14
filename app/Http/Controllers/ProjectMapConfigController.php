@@ -129,7 +129,7 @@ class ProjectMapConfigController extends Controller
             ]
         );
 
-        $mapboxToken = config('services.mapbox.token', '');
+        $mapboxToken = ProjectMapConfig::getMapboxToken();
         $sampleModelUrl = route('admin.unit-locators.media', ['path' => 'models/sample-tower.glb']);
 
         return view('admin.unit-locators.map-3d', compact(

@@ -1471,21 +1471,20 @@
                 <!-- ============================================================== -->
                 <div x-show="activeMenu === 'map3d'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full flex flex-col min-h-0 overflow-hidden">
                     <div class="relative flex-1 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-900 min-h-[480px]">
-                        <!-- Token Missing Prompt -->
+                        <!-- Token Missing Notice (Admin configures token in /admin/settings) -->
                         <template x-if="map3dReady && !map3dToken">
                             <div class="absolute inset-0 z-30 bg-slate-900/90 flex items-center justify-center p-6 text-center">
-                                <div class="max-w-md bg-white rounded-2xl p-5 space-y-3 shadow-xl">
-                                    <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
-                                        <i class="fa-solid fa-key"></i>
+                                <div class="max-w-md bg-white rounded-2xl p-6 space-y-3 shadow-xl">
+                                    <div class="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-lg">
+                                        <i class="fa-solid fa-cubes"></i>
                                     </div>
-                                    <h4 class="text-sm font-bold text-slate-800">Chưa cấu hình MAPBOX_ACCESS_TOKEN</h4>
-                                    <p class="text-xs text-slate-500">
-                                        Vui lòng thêm <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">MAPBOX_ACCESS_TOKEN</code> vào file <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">.env</code> hoặc dán tạm token bên dưới để trải nghiệm Bản đồ 3D:
+                                    <h4 class="text-sm font-bold text-slate-800">Bản đồ 3D đang được cập nhật</h4>
+                                    <p class="text-xs text-slate-500 leading-relaxed">
+                                        Tính năng Bản đồ 3D cho dự án đang được quản trị viên hoàn thiện cấu hình. Bạn có thể xem thông tin chi tiết căn hộ tại mục <strong>Sơ đồ Chỉ căn BĐS</strong>.
                                     </p>
-                                    <div class="flex gap-2">
-                                        <input type="text" x-model="map3dTempToken" placeholder="pk.eyJ1Ijoi..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono">
-                                        <button type="button" @click="applyFrontendMapToken()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700">Áp dụng</button>
-                                    </div>
+                                    <button type="button" @click="switchMenu('locator')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">
+                                        Xem Sơ đồ Chỉ căn
+                                    </button>
                                 </div>
                             </div>
                         </template>
@@ -2563,8 +2562,7 @@
                 isDownloadingPoster: false,
                 map3dReady: false,
                 map3dLoading: false,
-                map3dToken: @json(config('services.mapbox.token', '')),
-                map3dTempToken: '',
+                map3dToken: @json(\App\Models\ProjectMapConfig::getMapboxToken()),
                 map3dAvailableCount: 0,
                 map3dConfig: null,
                 map3dIs3D: true,
@@ -2821,11 +2819,6 @@
                     const projectId = this.currentProject?.id;
                     if (!projectId) return;
 
-                    if (!this.map3dToken) {
-                        const saved = localStorage.getItem('idc_mapbox_token_preview');
-                        if (saved) this.map3dToken = saved;
-                    }
-
                     this.map3dLoading = true;
                     try {
                         const apiTemplate = @json(route('frontend.project.map-config', ['projectId' => '__PROJECT_ID__']));
@@ -2836,7 +2829,7 @@
                         if (data.success) {
                             this.map3dConfig = data.config;
                             this.map3dAvailableCount = data.available_count ?? 0;
-                            if (!this.map3dToken && data.mapbox_token) {
+                            if (data.mapbox_token) {
                                 this.map3dToken = data.mapbox_token;
                             }
                         }
@@ -2849,15 +2842,6 @@
 
                     if (this.map3dToken && this.map3dConfig) {
                         this.$nextTick(() => this.renderFrontendMap3d(projectId));
-                    }
-                },
-
-                applyFrontendMapToken() {
-                    if (!this.map3dTempToken.trim()) return;
-                    this.map3dToken = this.map3dTempToken.trim();
-                    localStorage.setItem('idc_mapbox_token_preview', this.map3dToken);
-                    if (this.map3dConfig) {
-                        this.$nextTick(() => this.renderFrontendMap3d(this.currentProject.id));
                     }
                 },
 

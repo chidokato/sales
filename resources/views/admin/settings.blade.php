@@ -176,6 +176,31 @@
                     </div>
                 </div>
 
+                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between md:col-span-2">
+                    <div>
+                        <div class="flex items-center gap-2.5 text-indigo-600 font-bold text-xs mb-1">
+                            <i class="fa-solid fa-map-location-dot"></i>
+                            <span>Cấu hình Bản đồ 3D (Mapbox Access Token)</span>
+                        </div>
+                        <p class="text-slate-500 text-xs leading-relaxed">
+                            Nhập Public Token từ <a href="https://account.mapbox.com/" target="_blank" class="text-blue-600 font-semibold hover:underline">Mapbox Dashboard</a> (<code class="bg-slate-200 px-1 py-0.5 rounded text-[11px]">pk.eyJ1...</code>). Sau khi lưu, toàn bộ trang Admin và trang Người dùng sẽ tự động sử dụng token này.
+                        </p>
+                    </div>
+                    <form action="{{ route('admin.settings.mapbox-token') }}" method="POST" class="mt-3 flex flex-col sm:flex-row gap-2">
+                        @csrf
+                        <input
+                            type="text"
+                            name="mapbox_token"
+                            value="{{ $mapboxToken ?? '' }}"
+                            placeholder="pk.eyJ1Ijoi..."
+                            class="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        >
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition whitespace-nowrap">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu Mapbox Token
+                        </button>
+                    </form>
+                </div>
+
             </div>
         </div>
 

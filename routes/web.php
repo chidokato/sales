@@ -68,6 +68,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     // Settings & Utilities
     Route::get('/settings', [AdminController::class, 'settings'])->name('settings');
+    Route::post('/settings/mapbox-token', [AdminController::class, 'saveMapboxToken'])->name('settings.mapbox-token');
     Route::post('/clear-cache', [AdminController::class, 'clearCache'])->name('clear-cache');
 
     // Shared Databases Configuration

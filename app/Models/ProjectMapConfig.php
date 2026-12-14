@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class ProjectMapConfig extends Model
 {
@@ -56,5 +57,31 @@ class ProjectMapConfig extends Model
         }
 
         return route('admin.unit-locators.media', ['path' => ltrim($this->model_3d_path, '/')]);
+    }
+
+    /**
+     * Lấy Mapbox Access Token ưu tiên từ cấu hình Admin, fallback sang .env.
+     */
+    public static function getMapboxToken(): string
+    {
+        if (Storage::disk('local')->exists('mapbox_settings.json')) {
+            $data = json_decode(Storage::disk('local')->get('mapbox_settings.json'), true);
+            if (!empty($data['token'])) {
+                return trim((string) $data['token']);
+            }
+        }
+
+        return trim((string) config('services.mapbox.token', ''));
+    }
+
+    /**
+     * Lưu Mapbox Access Token từ trang quản trị Admin.
+     */
+    public static function saveMapboxToken(?string $token): void
+    {
+        Storage::disk('local')->put('mapbox_settings.json', json_encode([
+            'token' => trim((string) $token),
+            'updated_at' => now()->toIso8601String(),
+        ], JSON_PRETTY_PRINT));
     }
 }
