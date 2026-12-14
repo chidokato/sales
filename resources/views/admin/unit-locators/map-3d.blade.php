@@ -334,7 +334,7 @@ function adminMap3dEditor() {
 
             engine.map = new mapboxgl.Map({
                 container: 'admin-map-3d',
-                style: 'mapbox://styles/mapbox/satellite-streets-v12',
+                style: 'mapbox://styles/mapbox/streets-v12',
                 center: [this.form.longitude, this.form.latitude],
                 zoom: this.form.default_zoom,
                 pitch: this.form.default_pitch,

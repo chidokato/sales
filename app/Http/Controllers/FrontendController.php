@@ -9,6 +9,7 @@ use App\Models\ProjectFloorplan;
 use App\Models\ProjectPerspective;
 use App\Models\ProjectTemplate;
 use App\Models\ProjectMapConfig;
+use App\Models\ProjectInventoryConfig;
 use App\Models\User;
 use App\Services\GoogleSheetInventoryService;
 use Illuminate\Support\Facades\Auth;
@@ -53,17 +54,37 @@ class FrontendController extends Controller
         $totalProjectsCount = 0;
         $dbError = null;
 
-        // 1. Thống kê số lượng chỉ căn đã có theo từng dự án
+        // 1. Thống kê các dự án có ít nhất 1 trong 3 phân hệ: Chỉ căn (hoặc Mặt bằng), Bản đồ 3D, Bảng hàng Online
         $locatorCounts = ProjectUnitLocator::select('project_id', \Illuminate\Support\Facades\DB::raw('count(*) as total'))
             ->groupBy('project_id')
             ->pluck('total', 'project_id')
             ->toArray();
 
-        $locatorProjectIds = array_keys($locatorCounts);
+        $floorplanProjectIds = ProjectFloorplan::distinct()
+            ->pluck('project_id')
+            ->map(fn ($id) => (int) $id)
+            ->toArray();
 
-        // 2. Lấy danh sách dự án BĐS từ DB dùng chung (bảng posts) - CHỈ LẤY CÁC DỰ ÁN CÓ CHỈ CĂN
+        $map3dProjectIds = ProjectMapConfig::where('is_active', true)
+            ->pluck('project_id')
+            ->map(fn ($id) => (int) $id)
+            ->toArray();
+
+        $inventoryProjectIds = ProjectInventoryConfig::where('is_active', true)
+            ->pluck('project_id')
+            ->map(fn ($id) => (int) $id)
+            ->toArray();
+
+        $activeProjectIds = array_values(array_unique(array_merge(
+            array_map('intval', array_keys($locatorCounts)),
+            $floorplanProjectIds,
+            $map3dProjectIds,
+            $inventoryProjectIds
+        )));
+
+        // 2. Lấy danh sách dự án BĐS từ DB dùng chung (bảng posts)
         try {
-            if (!empty($locatorProjectIds)) {
+            if (!empty($activeProjectIds)) {
                 $rawProjects = SharedDatabase::table('posts')
                     ->select([
                         'id',
@@ -82,17 +103,18 @@ class FrontendController extends Controller
                         'description',
                         'created_at'
                     ])
-                    ->whereIn('id', $locatorProjectIds)
+                    ->whereIn('id', $activeProjectIds)
                     ->get();
             } else {
                 $rawProjects = collect();
             }
 
-            // Đối với các project_id có trong ProjectUnitLocator nhưng không có trong bảng posts, tạo object dự phòng
-            $foundIds = $rawProjects->pluck('id')->toArray();
-            foreach ($locatorCounts as $pId => $cnt) {
-                if (!in_array($pId, $foundIds)) {
+            // Đối với các project_id có cấu hình nhưng không có trong bảng posts, tạo object dự phòng
+            $foundIds = $rawProjects->pluck('id')->map(fn ($id) => (int) $id)->toArray();
+            foreach ($activeProjectIds as $pId) {
+                if (!in_array($pId, $foundIds, true)) {
                     $sampleLocator = ProjectUnitLocator::where('project_id', $pId)->first();
+                    $cnt = $locatorCounts[$pId] ?? 0;
                     $rawProjects->push((object) [
                         'id' => $pId,
                         'name' => $sampleLocator ? $sampleLocator->project_name : 'Dự án BĐS #' . $pId,
@@ -101,21 +123,25 @@ class FrontendController extends Controller
                         'price' => null,
                         'price_max' => null,
                         'address' => 'Hà Nội',
-                        'total_product' => $cnt,
+                        'total_product' => $cnt ?: 0,
                         'acreage' => 50,
                         'acreage_max' => 120,
                         'bedroom' => 2,
                         'bedroom_max' => 3,
-                        'description' => 'Dự án bất động sản đã có sơ đồ chỉ căn',
+                        'description' => 'Dự án bất động sản',
                         'created_at' => now(),
                     ]);
                 }
             }
 
-            // Gắn số lượng căn & trích xuất ảnh tổng quan, thông tin chi tiết
-            $projects = $rawProjects->map(function ($item) use ($locatorCounts) {
-                $item->unit_locator_count = $locatorCounts[$item->id] ?? 0;
-                $item->has_locators = true;
+            // Gắn số lượng căn, trạng thái 3 phân hệ & trích xuất ảnh tổng quan, thông tin chi tiết
+            $projects = $rawProjects->map(function ($item) use ($locatorCounts, $floorplanProjectIds, $map3dProjectIds, $inventoryProjectIds) {
+                $pId = (int) $item->id;
+                $item->unit_locator_count = $locatorCounts[$pId] ?? 0;
+                $item->has_locators = ($item->unit_locator_count > 0) || in_array($pId, $floorplanProjectIds, true);
+                $item->has_map3d = in_array($pId, $map3dProjectIds, true);
+                $item->has_inventory = in_array($pId, $inventoryProjectIds, true);
+                $item->has_any_feature = $item->has_locators || $item->has_map3d || $item->has_inventory;
 
                 // 1. Trích xuất ảnh trong phần tổng quan (Overview Image)
                 $overviewImg = null;
@@ -216,8 +242,8 @@ class FrontendController extends Controller
             $activeMenu = 'locator';
         }
 
-        // Dự án đang chọn cho mục Sơ đồ chỉ căn (Ưu tiên dự án được yêu cầu hoặc dự án đầu tiên có chỉ căn như 826)
-        $firstProjectWithUnitsId = !empty($locatorCounts) ? (int) array_key_first($locatorCounts) : 826;
+        // Dự án đang chọn cho mục Sơ đồ chỉ căn (Ưu tiên dự án được yêu cầu hoặc dự án đầu tiên đang hoạt động)
+        $firstProjectWithUnitsId = !empty($activeProjectIds) ? (int) $activeProjectIds[0] : 826;
         $activeProjectId = $requestedProjectId > 0 ? $requestedProjectId : $firstProjectWithUnitsId;
 
         // Lấy thông tin dự án đang chọn

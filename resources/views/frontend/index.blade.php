@@ -311,7 +311,7 @@
                         <div class="flex items-center gap-2 shrink-0">
                             <div class="px-2.5 py-1 bg-blue-50 border border-blue-200 text-blue-700 rounded-lg text-xs font-bold flex items-center gap-1.5">
                                 <i class="fa-solid fa-shapes text-blue-600 text-[11px]"></i>
-                                <span>{{ $totalProjectsCount }} Dự án có sơ đồ chỉ căn</span>
+                                <span>{{ $totalProjectsCount }} Dự án</span>
                             </div>
                         </div>
                     </div>
@@ -321,7 +321,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                         @foreach($projects as $project)
                             <div 
-                                x-show="filterProject('{{ addslashes($project->name) }}', '{{ addslashes($project->address ?? '') }}', {{ $project->has_locators ? 'true' : 'false' }})"
+                                x-show="filterProject('{{ addslashes($project->name) }}', '{{ addslashes($project->address ?? '') }}', {{ ($project->has_any_feature ?? false) ? 'true' : 'false' }})"
                                 class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col group"
                             >
                                 <!-- Thumbnail / Ảnh Tổng Quan Dự Án -->
@@ -338,15 +338,23 @@
                                     <!-- Badges nổi bật góc trên -->
                                     <div class="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            @if($project->has_locators)
+                                            @if($project->unit_locator_count > 0)
                                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-900 shadow-md whitespace-nowrap">
                                                     <i class="fa-solid fa-map-location-dot text-[11px]"></i>
                                                     <span>{{ $project->unit_locator_count }} Căn có chỉ căn</span>
                                                 </span>
                                             @endif
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-600/90 text-white backdrop-blur-sm shadow-md whitespace-nowrap">
-                                                Đang mở bán
-                                            </span>
+                                            @if($project->has_map3d ?? false)
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-600/90 text-white backdrop-blur-sm shadow-md whitespace-nowrap">
+                                                    <i class="fa-solid fa-cubes text-[10px]"></i>
+                                                    <span>Bản đồ 3D</span>
+                                                </span>
+                                            @endif
+                                            @if($project->has_inventory ?? false)
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-600/90 text-white backdrop-blur-sm shadow-md whitespace-nowrap">
+                                                    <span>Bảng hàng Live</span>
+                                                </span>
+                                            @endif
                                         </div>
                                         @if(!empty($project->developer))
                                             <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-600/90 text-white backdrop-blur-sm shadow-md uppercase tracking-wider whitespace-nowrap shrink-0">
@@ -410,15 +418,23 @@
 
                                     <!-- Hàng nút hành động -->
                                     <div class="pt-2.5 border-t border-slate-100 flex items-center gap-2">
-                                        @if($project->has_locators)
+                                        @if($project->has_any_feature ?? false)
                                             <button 
                                                 type="button" 
                                                 id="btn-project-locator-{{ $project->id }}"
                                                 @click="selectProjectAndSwitchLocator({{ $project->id }}, '{{ addslashes($project->name) }}', '{{ addslashes($project->slug ?? ('du-an-' . $project->id)) }}')"
                                                 class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition whitespace-nowrap"
                                             >
-                                                <i class="fa-solid fa-map-location-dot"></i>
-                                                <span>Xem Sơ đồ Chỉ căn ({{ $project->unit_locator_count }})</span>
+                                                @if($project->unit_locator_count > 0)
+                                                    <i class="fa-solid fa-map-location-dot"></i>
+                                                    <span>Xem Sơ đồ Chỉ căn ({{ $project->unit_locator_count }})</span>
+                                                @elseif($project->has_map3d ?? false)
+                                                    <i class="fa-solid fa-cubes"></i>
+                                                    <span>Xem Bản đồ 3D</span>
+                                                @else
+                                                    <i class="fa-solid fa-table-cells-large"></i>
+                                                    <span>Xem Bảng hàng Online</span>
+                                                @endif
                                             </button>
                                         @else
                                             <button 
