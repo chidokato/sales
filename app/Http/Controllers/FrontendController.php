@@ -19,12 +19,35 @@ use Exception;
 class FrontendController extends Controller
 {
     /**
+     * Hiển thị trang dự án theo slug (/{slug})
+     */
+    public function showBySlug(Request $request, GoogleSheetInventoryService $inventoryService, string $slug)
+    {
+        return $this->index($request, $inventoryService, 'locator', $slug);
+    }
+
+    /**
      * Hiển thị trang frontend cho người dùng (Khách hàng & Thành viên)
      */
-    public function index(Request $request, GoogleSheetInventoryService $inventoryService)
+    public function index(Request $request, GoogleSheetInventoryService $inventoryService, ?string $menu = null, ?string $projectSlug = null)
     {
+        $allowedMenus = ['projects', 'locator', 'map3d', 'inventory', 'calculator', 'news', 'contact'];
+
+        if ($menu === null && $projectSlug === null && $request->filled('menu')) {
+            $queryMenu = (string) $request->query('menu');
+            if (in_array($queryMenu, $allowedMenus, true)) {
+                return redirect()->route('frontend.menu', array_merge(
+                    ['menu' => $queryMenu],
+                    $request->except('menu')
+                ));
+            }
+        }
+
         $requestedProjectId = (int) $request->query('project_id', 0);
-        $activeMenu = $request->query('menu', 'projects'); // projects, locator, inventory, calculator, news, contact
+        $activeMenu = $menu ?? (string) $request->query('menu', 'projects'); // projects, locator, inventory, calculator, news, contact
+        if (!in_array($activeMenu, $allowedMenus, true)) {
+            $activeMenu = 'projects';
+        }
 
         $projects = collect();
         $totalProjectsCount = 0;
@@ -162,6 +185,35 @@ class FrontendController extends Controller
         } catch (Exception $e) {
             $dbError = $e->getMessage();
             Log::warning('FrontendController: Không thể nạp bảng posts từ DB dùng chung: ' . $dbError);
+        }
+
+        // Nếu truy cập qua /{slug}, tìm dự án khớp theo slug
+        if ($projectSlug !== null) {
+            $matchedProject = $projects->first(function ($item) use ($projectSlug) {
+                return isset($item->slug) && strcasecmp((string) $item->slug, $projectSlug) === 0;
+            });
+
+            if (!$matchedProject && preg_match('/^du-an-(\d+)$/i', $projectSlug, $m)) {
+                $matchedProject = $projects->firstWhere('id', (int) $m[1]);
+            }
+
+            if (!$matchedProject) {
+                try {
+                    $dbPost = SharedDatabase::table('posts')->where('slug', $projectSlug)->first();
+                    if ($dbPost) {
+                        $matchedProject = $dbPost;
+                    }
+                } catch (Exception $e) {
+                    // ignore
+                }
+            }
+
+            if (!$matchedProject) {
+                abort(404);
+            }
+
+            $requestedProjectId = (int) $matchedProject->id;
+            $activeMenu = 'locator';
         }
 
         // Dự án đang chọn cho mục Sơ đồ chỉ căn (Ưu tiên dự án được yêu cầu hoặc dự án đầu tiên có chỉ căn như 826)

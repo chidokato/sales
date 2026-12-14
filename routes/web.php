@@ -18,6 +18,9 @@ use App\Http\Controllers\FrontendController;
 // FRONTEND ROUTES (Dành cho Người dùng & Khách)
 // ==========================================
 Route::get('/', [FrontendController::class, 'index'])->name('home');
+Route::get('/{menu}', [FrontendController::class, 'index'])
+    ->where('menu', 'projects|locator|map3d|inventory|calculator|news|contact')
+    ->name('frontend.menu');
 Route::get('/api/projects/{projectId}/units', [FrontendController::class, 'getProjectUnits'])->name('frontend.project.units');
 Route::get('/api/projects/{projectId}/map-config', [FrontendController::class, 'getProjectMapConfig'])->name('frontend.project.map-config');
 Route::get('/api/inventory/sheet', [FrontendController::class, 'getGoogleSheetInventory'])->name('frontend.inventory.sheet');
@@ -127,3 +130,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/online-inventory', [ProjectUnitLocatorController::class, 'onlineInventoryIndex'])->name('online-inventory.index');
     Route::get('/online-inventory/project/{projectId}', [ProjectUnitLocatorController::class, 'onlineInventoryEdit'])->name('online-inventory.edit');
 });
+
+// ==========================================
+// FRONTEND PROJECT SLUG ROUTE (/{slug})
+// Đặt cuối cùng để không ghi đè các route hệ thống khác
+// ==========================================
+Route::get('/{slug}', [FrontendController::class, 'showBySlug'])
+    ->where('slug', '[A-Za-z0-9\-_]+')
+    ->name('frontend.project.slug');

@@ -85,6 +85,13 @@
         .custom-scroll::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
         }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
     </style>
 </head>
 <body 
@@ -93,356 +100,194 @@
     x-init="initApp()"
 >
 
-    <div class="h-screen flex overflow-hidden">
+    <div class="h-screen flex flex-col overflow-hidden">
 
         <!-- ============================================================== -->
-        <!-- MOBILE BACKDROP                                                -->
+        <!-- THANH MENU NGANG TRÊN CÙNG (HORIZONTAL TOP NAVBAR)             -->
         <!-- ============================================================== -->
-        <div 
-            x-show="mobileMenuOpen" 
-            x-cloak
-            @click="mobileMenuOpen = false"
-            x-transition:enter="transition-opacity ease-linear duration-300"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition-opacity ease-linear duration-300"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-            class="fixed inset-0 z-40 bg-slate-900/70 backdrop-blur-sm lg:hidden"
-        ></div>
+        <nav class="shrink-0 bg-slate-900 text-slate-300 border-b border-slate-800 shadow-lg z-40 select-none">
+            <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
 
-        <!-- ============================================================== -->
-        <!-- SIDEBAR BÊN TRÁI (LEFT SIDEBAR MENU)                          -->
-        <!-- Ghim cố định thanh menu bên trái, các nút tài khoản ghim đáy   -->
-        <!-- ============================================================== -->
-        <aside 
-            :class="mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-            class="fixed inset-y-0 left-0 z-50 w-64 sm:w-72 bg-slate-900 text-slate-300 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 h-screen flex flex-col shrink-0 border-r border-slate-800 shadow-2xl lg:shadow-none select-none overflow-hidden"
-        >
-            <!-- 1. KHUNG TRÊN CÙNG: LOGO & TÊN HỆ THỐNG -->
-            <div class="h-16 shrink-0 flex items-center justify-between px-5 border-b border-slate-800/80 bg-slate-900/95 backdrop-blur z-10">
-                <a href="{{ route('home') }}" class="flex items-center gap-3 group">
+                <!-- 1. LOGO & TÊN HỆ THỐNG -->
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5 group shrink-0">
                     <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform">
                         <i class="fa-solid fa-building text-sm"></i>
                     </div>
                     <div>
                         <div class="flex items-center gap-1.5">
-                            <span class="text-white font-extrabold text-base tracking-wider leading-tight">INDOCHINE</span>
-                            <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">PORTAL</span>
+                            <span class="text-white font-extrabold text-sm sm:text-base tracking-wider leading-tight">INDOCHINE</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">PORTAL</span>
                         </div>
-                        <span class="text-slate-400 text-xs font-medium block leading-tight mt-0.5">BĐS & Sơ Đồ Chỉ Căn</span>
+                        <span class="text-slate-400 text-[11px] font-medium block leading-tight mt-0.5 hidden sm:block">BĐS &amp; Sơ Đồ Chỉ Căn</span>
                     </div>
                 </a>
-                <!-- Mobile Close Button -->
-                <button @click="mobileMenuOpen = false" class="lg:hidden text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800">
-                    <i class="fa-solid fa-xmark text-base"></i>
-                </button>
-            </div>
 
-            <!-- 2. KHUNG Ở GIỮA: DANH SÁCH MENU ĐIỀU HƯỚNG (DÃN CÁCH THOÁNG ĐÃNG) -->
-            <div class="flex-1 overflow-y-auto p-4 space-y-6 sidebar-scroll">
-                
-                <!-- Nhóm: Khám phá Bất Động Sản -->
-                <div>
-                    <div class="px-3 pb-2.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        Khám phá Bất động sản
-                    </div>
-                    <div class="space-y-2">
-                        <!-- Menu 1: Khám phá Dự án -->
-                        <button 
-                            type="button" 
-                            @click="switchMenu('projects')" 
-                            :class="activeMenu === 'projects' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
-                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
-                        >
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-city text-sm w-5 text-center group-hover:text-blue-400 transition" :class="activeMenu === 'projects' ? 'text-white' : 'text-slate-400'"></i>
-                                <span class="whitespace-nowrap">Khám phá Dự án</span>
-                            </div>
-                        </button>
-
-                        <!-- Menu 2: Sơ đồ & Chỉ căn BĐS -->
-                        <button 
-                            type="button" 
-                            @click="switchMenu('locator')" 
-                            :class="activeMenu === 'locator' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
-                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
-                        >
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-map-location-dot text-sm w-5 text-center group-hover:text-amber-400 transition" :class="activeMenu === 'locator' ? 'text-white' : 'text-amber-400'"></i>
-                                <span class="whitespace-nowrap">Sơ đồ Chỉ căn BĐS</span>
-                            </div>
-                        </button>
-
-                        <!-- Menu 2b: Bản đồ 3D Dự án -->
-                        <button 
-                            type="button" 
-                            @click="switchMenu('map3d')" 
-                            :class="activeMenu === 'map3d' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
-                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
-                        >
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-cubes text-sm w-5 text-center group-hover:text-indigo-400 transition" :class="activeMenu === 'map3d' ? 'text-white' : 'text-indigo-400'"></i>
-                                <span class="whitespace-nowrap">Bản đồ 3D Dự án</span>
-                            </div>
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">3D</span>
-                        </button>
-
-                        {{-- TẠM ẨN: Menu 3 - Bảng Hàng Trực Tuyến Live
-                        <button 
-                            type="button" 
-                            @click="switchMenu('inventory')" 
-                            :class="activeMenu === 'inventory' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
-                            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
-                        >
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-table-cells-large text-sm w-5 text-center group-hover:text-emerald-400 transition" :class="activeMenu === 'inventory' ? 'text-white' : 'text-emerald-400'"></i>
-                                <span class="whitespace-nowrap">Bảng Hàng Trực Tuyến</span>
-                            </div>
-                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                                Live
-                            </span>
-                        </button>
-                        --}}
-                    </div>
+                <!-- 2. DANH SÁCH MENU NGANG (DESKTOP) -->
+                <div class="hidden lg:flex items-center gap-1.5 xl:gap-2 overflow-x-auto no-scrollbar">
+                    <!-- Menu 1: Khám phá Dự án -->
+                    <button
+                        type="button"
+                        @click="switchMenu('projects')"
+                        :class="activeMenu === 'projects' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/80'"
+                        class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all whitespace-nowrap group"
+                    >
+                        <i class="fa-solid fa-city text-sm group-hover:text-blue-400 transition" :class="activeMenu === 'projects' ? 'text-white' : 'text-slate-400'"></i>
+                        <span>Khám phá Dự án</span>
+                    </button>
                 </div>
 
-                <!-- Nhóm: Tiện ích & Tài chính -->
-                <div>
-                    <div class="px-3 pb-2.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        Tiện ích & Tài chính
-                    </div>
-                    <div class="space-y-2">
-                        <!-- Menu 4: Bảng tính Vay Ngân hàng -->
-                        <button 
-                            type="button" 
-                            @click="switchMenu('calculator')" 
-                            :class="activeMenu === 'calculator' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
-                            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
-                        >
-                            <i class="fa-solid fa-calculator text-sm w-5 text-center group-hover:text-cyan-400 transition" :class="activeMenu === 'calculator' ? 'text-white' : 'text-cyan-400'"></i>
-                            <span class="whitespace-nowrap">Bảng tính Vay Mua nhà</span>
-                        </button>
+                <!-- 3. TÀI KHOẢN NGƯỜI DÙNG & NÚT MOBILE -->
+                <div class="flex items-center gap-2 shrink-0">
+                    @auth
+                        @if(auth()->user()->isAdmin())
+                            <a
+                                href="{{ route('admin.dashboard') }}"
+                                class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 hover:text-blue-200 text-xs font-semibold border border-blue-500/25 transition whitespace-nowrap"
+                                title="Vào Trang Quản trị (Admin)"
+                            >
+                                <i class="fa-solid fa-shield-halved text-[11px]"></i>
+                                <span class="hidden xl:inline">Trang Quản trị</span>
+                                <span class="xl:hidden">Admin</span>
+                            </a>
+                        @endif
 
-                        {{-- TẠM ẨN: Menu 5 - Tin tức & Cẩm nang BĐS --}}
-                    </div>
-                </div>
+                        <!-- Dropdown tài khoản -->
+                        <div class="relative" x-data="{ userDropdownOpen: false }" @click.outside="userDropdownOpen = false">
+                            <button
+                                type="button"
+                                @click="userDropdownOpen = !userDropdownOpen"
+                                class="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/70 transition"
+                            >
+                                <div class="relative shrink-0">
+                                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shadow-sm">
+                                        {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
+                                    </div>
+                                    <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-slate-900"></span>
+                                </div>
+                                <div class="hidden md:block text-left max-w-[130px]">
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</span>
+                                        @if(auth()->user()->isAdmin())
+                                            <span class="px-1 py-0.2 rounded text-[8px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">ADMIN</span>
+                                        @else
+                                            <span class="px-1 py-0.2 rounded text-[8px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">USER</span>
+                                        @endif
+                                    </div>
+                                </div>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform" :class="userDropdownOpen ? 'rotate-180' : ''"></i>
+                            </button>
 
-{{--
-                <!-- Nhóm: Hỗ trợ & Liên hệ -->
-                <div>
-                    <div class="px-3 pb-2.5 text-[11px] font-bold tracking-wider text-slate-400 uppercase">
-                        Hỗ trợ & Tư vấn
-                    </div>
-                    <div class="space-y-2">
-                        <!-- Menu 6: Liên hệ & Đăng ký Tư vấn -->
-                        <button 
-                            type="button" 
-                            @click="switchMenu('contact')" 
-                            :class="activeMenu === 'contact' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/70'"
-                            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left group"
-                        >
-                            <i class="fa-solid fa-headset text-sm w-5 text-center group-hover:text-rose-400 transition" :class="activeMenu === 'contact' ? 'text-white' : 'text-rose-400'"></i>
-                            <span>Liên hệ & Đăng ký Tư vấn</span>
-                        </button>
-                    </div>
-                </div>
+                            <div
+                                x-show="userDropdownOpen"
+                                x-cloak
+                                x-transition:enter="transition ease-out duration-150"
+                                x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-100"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
+                                class="absolute right-0 mt-2 w-60 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl py-2 z-50"
+                            >
+                                <div class="px-3.5 py-2 border-b border-slate-800">
+                                    <div class="flex items-center gap-1.5">
+                                        <p class="text-xs font-bold text-white truncate">{{ auth()->user()->name }}</p>
+                                        @if(auth()->user()->isAdmin())
+                                            <span class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">ADMIN</span>
+                                        @else
+                                            <span class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">USER</span>
+                                        @endif
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 truncate mt-0.5">{{ auth()->user()->email }}</p>
+                                </div>
 
-                <!-- Thẻ Hotline tư vấn thoáng đẹp -->
-                <div class="p-3.5 rounded-2xl bg-gradient-to-br from-blue-900/40 via-indigo-900/20 to-slate-800/60 border border-blue-500/20 text-xs">
-                    <div class="flex items-center gap-1.5 text-blue-400 font-bold mb-1.5 text-xs">
-                        <i class="fa-solid fa-phone-volume"></i>
-                        <span>Hotline Tư vấn 24/7</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <a href="tel:19008686" class="text-white font-extrabold text-sm tracking-wide hover:text-blue-300 transition">1900 8686</a>
-                        <span class="text-xs text-slate-400">0989.123.456</span>
-                    </div>
-                </div>
---}}
+                                <div class="p-1.5 space-y-1">
+                                    <button
+                                        type="button"
+                                        @click="userDropdownOpen = false; userInfoModalOpen = true"
+                                        class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition text-left"
+                                    >
+                                        <i class="fa-regular fa-id-badge text-blue-400 w-4 text-center"></i>
+                                        <span>Thông tin tài khoản</span>
+                                    </button>
 
-            </div>
+                                    @if(auth()->user()->isAdmin())
+                                        <a
+                                            href="{{ route('admin.dashboard') }}"
+                                            class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-blue-300 hover:text-blue-200 hover:bg-blue-500/15 transition"
+                                        >
+                                            <i class="fa-solid fa-shield-halved w-4 text-center"></i>
+                                            <span>Vào Trang Quản trị (Admin)</span>
+                                        </a>
+                                    @endif
 
-            <!-- ============================================================== -->
-            <!-- 3. KHUNG DƯỚI CÙNG (GHIM GÓC DƯỚI BÊN TRÁI):                   -->
-            <!-- THÔNG TIN NGƯỜI DÙNG, NÚT LOGIN, NÚT LOGOUT                    -->
-            <!-- ============================================================== -->
-            <div class="p-3.5 shrink-0 border-t border-slate-800 bg-slate-950/95 backdrop-blur z-20">
-                
-                @auth
-                    <!-- TRẠNG THÁI: ĐÃ ĐĂNG NHẬP -->
-                    <div class="flex items-center gap-2.5 mb-2.5">
-                        <div class="relative shrink-0">
-                            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-white text-xs shadow-md shadow-blue-500/20">
-                                {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
+                                    <button
+                                        type="button"
+                                        @click="userDropdownOpen = false; handleLogout()"
+                                        class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition text-left"
+                                    >
+                                        <i class="fa-solid fa-right-from-bracket w-4 text-center"></i>
+                                        <span>Đăng xuất</span>
+                                    </button>
+                                </div>
                             </div>
-                            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-slate-950" title="Đang online"></span>
                         </div>
-                        <div class="overflow-hidden flex-1 min-w-0">
-                            <div class="flex items-center gap-1">
-                                <p class="text-xs font-bold text-white truncate leading-tight">{{ auth()->user()->name }}</p>
-                                @if(auth()->user()->isAdmin())
-                                    <span class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">ADMIN</span>
-                                @else
-                                    <span class="px-1.5 py-0.2 rounded text-[8px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">USER</span>
-                                @endif
-                            </div>
-                            <p class="text-[11px] text-slate-400 truncate leading-tight mt-0.5">{{ auth()->user()->email }}</p>
-                        </div>
-                    </div>
-
-                    <!-- Các nút thao tác ghim góc dưới: THÔNG TIN NGƯỜI DÙNG & ĐĂNG XUẤT -->
-                    <div class="grid grid-cols-2 gap-1.5 pt-1.5 border-t border-slate-800/80">
-                        <!-- Nút Thông tin người dùng -->
-                        <button 
-                            type="button" 
-                            @click="userInfoModalOpen = true" 
-                            class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold transition border border-slate-700/60 shadow-sm"
-                            title="Xem thông tin chi tiết người dùng"
+                    @else
+                        <a
+                            href="{{ route('login') }}"
+                            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition whitespace-nowrap"
                         >
-                            <i class="fa-regular fa-id-badge text-blue-400 text-xs"></i>
-                            <span>Thông tin</span>
-                        </button>
-
-                        <!-- Nút Đăng xuất (Logout) -->
-                        <button 
-                            type="button" 
-                            @click="handleLogout()" 
-                            class="flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 text-xs font-semibold border border-rose-500/20 transition shadow-sm"
-                            title="Đăng xuất khỏi hệ thống"
-                        >
-                            <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
-                            <span>Đăng xuất</span>
-                        </button>
-                    </div>
-
-                    @if(auth()->user()->isAdmin())
-                        <!-- Nút mở nhanh Trang Quản trị (Dành riêng cho Admin) -->
-                        <a 
-                            href="{{ route('admin.dashboard') }}" 
-                            class="mt-1.5 w-full flex items-center justify-center gap-1.5 py-1 px-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 text-[10px] font-semibold border border-blue-500/20 transition"
-                        >
-                            <i class="fa-solid fa-shield-halved text-[10px]"></i>
-                            <span>Vào Trang Quản trị (Admin)</span>
+                            <span>Đăng nhập quản trị</span>
                         </a>
-                    @endif
-
-                @else
-                    <!-- TRẠNG THÁI: CHƯA ĐĂNG NHẬP (KHÁCH THĂM QUAN) -->
-                    <div class="flex items-center gap-2.5 mb-2.5">
-                        <div class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 text-sm shrink-0">
-                            <i class="fa-solid fa-user-secret"></i>
-                        </div>
-                        <div class="overflow-hidden flex-1 min-w-0">
-                            <p class="text-xs font-bold text-white truncate leading-tight">Khách thăm quan</p>
-                            <p class="text-[11px] text-slate-400 truncate leading-tight mt-0.5">Chưa đăng nhập</p>
-                        </div>
-                    </div>
-
-                    <!-- Nút Đăng nhập ghim góc dưới bên trái -->
-                    <div class="space-y-1.5">
-                        <button 
-                            type="button" 
-                            @click="loginModalOpen = true" 
-                            class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-blue-600/30 transition"
+                        <button
+                            type="button"
+                            @click="loginModalOpen = true"
+                            class="inline-flex items-center gap-1.5 py-1.5 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-blue-600/30 transition whitespace-nowrap"
                         >
                             <i class="fa-solid fa-right-to-bracket text-xs"></i>
-                            <span>Đăng nhập hệ thống</span>
+                            <span>Đăng nhập</span>
                         </button>
+                    @endauth
 
-                        <div class="text-center text-[10px] text-slate-400 pt-0.5">
-                            <a href="{{ route('login') }}" class="hover:text-blue-400 transition">Trang đăng nhập quản trị</a>
-                        </div>
-                    </div>
-                @endauth
-
-            </div>
-        </aside>
-
-        <!-- ============================================================== -->
-        <!-- GIAO DIỆN CHÍNH BÊN PHẢI (MAIN CONTENT AREA)                   -->
-        <!-- "chỉ hiển thị nội dung chính cho từng menu"                    -->
-        <!-- ============================================================== -->
-        <main class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden bg-slate-100">
-
-            <!-- THANH TRÊN CÙNG TINH GỌN (TOP BAR) -->
-            <header class="h-11 shrink-0 bg-white border-b border-slate-200/80 px-3 sm:px-4 flex items-center justify-between gap-3 z-10 shadow-sm">
-                <!-- Nút toggle sidebar trên Mobile + Tiêu đề Menu / Dự án đang chọn -->
-                <div class="flex items-center gap-2 min-w-0">
-                    <button 
-                        @click="mobileMenuOpen = true" 
-                        class="lg:hidden p-1 rounded-lg text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition"
+                    <!-- Nút mở menu trên Mobile -->
+                    <button
+                        type="button"
+                        @click="mobileMenuOpen = !mobileMenuOpen"
+                        class="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition"
                         title="Mở menu"
                     >
-                        <i class="fa-solid fa-bars text-sm"></i>
+                        <i class="fa-solid text-sm" :class="mobileMenuOpen ? 'fa-xmark' : 'fa-bars'"></i>
                     </button>
-
-                    <!-- KHI Ở MENU LOCATOR HOẶC MAP 3D: HIỂN THỊ DỰ ÁN ĐANG CHỌN -->
-                    <div x-show="activeMenu === 'locator' || activeMenu === 'map3d'" class="flex items-center gap-2 sm:gap-3 min-w-0">
-                        <!-- Tên dự án & số căn -->
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <div class="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center text-xs shrink-0">
-                                <i class="text-[11px]" :class="activeMenu === 'map3d' ? 'fa-solid fa-cubes text-indigo-600' : 'fa-solid fa-compass-drafting'"></i>
-                            </div>
-                            <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight truncate" x-text="currentProject.name"></h2>
-                            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-700 shrink-0">
-                                <span x-text="unitsList.length"></span> Căn
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- KHI Ở CÁC MENU KHÁC: HIỂN THỊ ICON & TIÊU ĐỀ MENU THÔNG THƯỜNG -->
-                    <div x-show="activeMenu !== 'locator' && activeMenu !== 'map3d'" class="flex items-center gap-2 truncate">
-                        <div class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-xs shrink-0">
-                            <template x-if="activeMenu === 'projects'"><i class="fa-solid fa-city"></i></template>
-                            <template x-if="activeMenu === 'inventory'"><i class="fa-solid fa-table-cells-large"></i></template>
-                            <template x-if="activeMenu === 'calculator'"><i class="fa-solid fa-calculator"></i></template>
-                            <template x-if="activeMenu === 'news'"><i class="fa-solid fa-newspaper"></i></template>
-                            <template x-if="activeMenu === 'contact'"><i class="fa-solid fa-headset"></i></template>
-                        </div>
-                        <div class="truncate">
-                            <h1 class="text-xs sm:text-sm font-bold text-slate-900 truncate" x-text="menuTitles[activeMenu].title"></h1>
-                        </div>
-                    </div>
                 </div>
+            </div>
 
-                <!-- Thao tác nhanh bên phải header: Đổi dự án -->
-                <div class="flex items-center gap-2 shrink-0">
-                    <div x-show="activeMenu === 'locator' || activeMenu === 'map3d'" class="flex items-center gap-1.5">
-                        <span class="hidden sm:inline text-[11px] font-semibold text-slate-400">Dự án:</span>
-                        <select
-                            :value="currentProject.id"
-                            @change="switchProjectFromHeader($event.target.value)"
-                            class="max-w-[170px] sm:max-w-[230px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-white px-2.5 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                        >
-                            @foreach($projects as $proj)
-                                <option value="{{ $proj->id }}">{{ $proj->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-{{--
-                    <!-- Nút Hotline -->
-                    <a 
-                        href="tel:19008686" 
-                        class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition"
-                    >
-                        <i class="fa-solid fa-phone text-emerald-600 text-[10px]"></i>
-                        <span>1900 8686</span>
-                    </a>
+            <!-- MENU XỔ XUỐNG TRÊN MOBILE (Dưới 1024px) -->
+            <div
+                x-show="mobileMenuOpen"
+                x-cloak
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 -translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-2"
+                class="lg:hidden border-t border-slate-800 bg-slate-900/95 px-3 py-3 space-y-1.5"
+            >
+                <button
+                    type="button"
+                    @click="switchMenu('projects')"
+                    :class="activeMenu === 'projects' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/80'"
+                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left"
+                >
+                    <i class="fa-solid fa-city text-sm w-5 text-center" :class="activeMenu === 'projects' ? 'text-white' : 'text-slate-400'"></i>
+                    <span>Khám phá Dự án</span>
+                </button>
+            </div>
+        </nav>
 
-                    <!-- Nút Đăng ký tư vấn -->
-                    <button 
-                        type="button" 
-                        @click="openConsultationModal()" 
-                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
-                    >
-                        <i class="fa-solid fa-paper-plane text-[10px]"></i>
-                        <span>Tư vấn nhanh</span>
-                    </button>
---}}
-                </div>
-            </header>
+        <!-- ============================================================== -->
+        <!-- GIAO DIỆN CHÍNH (MAIN CONTENT AREA)                            -->
+        <!-- ============================================================== -->
+        <main class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-slate-100">
 
             <!-- KHUNG NỘI DUNG CHÍNH (KHÔNG LĂN CHUỘT MÀN HÌNH CHÍNH) -->
             <div class="flex-1 overflow-hidden p-2 flex flex-col min-h-0 bg-slate-100">
@@ -450,7 +295,7 @@
                 <!-- ============================================================== -->
                 <!-- MENU 1: KHÁM PHÁ DỰ ÁN BẤT ĐỘNG SẢN                            -->
                 <!-- ============================================================== -->
-                <div x-show="activeMenu === 'projects'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full flex flex-col min-h-0 overflow-hidden space-y-2">
+                <div x-show="activeMenu === 'projects'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full max-w-7xl mx-auto w-full px-1 sm:px-4 py-1 flex flex-col min-h-0 overflow-hidden space-y-3">
                     
                     <!-- Thanh tìm kiếm & Bộ lọc dự án gọn gàng -->
                     <div class="bg-white p-2 rounded-xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3 shrink-0">
@@ -472,8 +317,8 @@
                     </div>
 
                     <!-- Danh sách Dự án BĐS dạng Lưới (Cuộn nội bộ nếu nhiều dự án) -->
-                    <div class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1">
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    <div class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 pb-2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                         @foreach($projects as $project)
                             <div 
                                 x-show="filterProject('{{ addslashes($project->name) }}', '{{ addslashes($project->address ?? '') }}', {{ $project->has_locators ? 'true' : 'false' }})"
@@ -491,20 +336,20 @@
                                     <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-black/40"></div>
                                     
                                     <!-- Badges nổi bật góc trên -->
-                                    <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                                    <div class="absolute top-3 left-3 right-3 flex items-start justify-between gap-2">
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             @if($project->has_locators)
-                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500 text-slate-900 shadow-md">
+                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-slate-900 shadow-md whitespace-nowrap">
                                                     <i class="fa-solid fa-map-location-dot text-[11px]"></i>
                                                     <span>{{ $project->unit_locator_count }} Căn có chỉ căn</span>
                                                 </span>
                                             @endif
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-600/90 text-white backdrop-blur-sm shadow-md">
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-600/90 text-white backdrop-blur-sm shadow-md whitespace-nowrap">
                                                 Đang mở bán
                                             </span>
                                         </div>
                                         @if(!empty($project->developer))
-                                            <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600/90 text-white backdrop-blur-sm shadow-md uppercase tracking-wider">
+                                            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold bg-blue-600/90 text-white backdrop-blur-sm shadow-md uppercase tracking-wider whitespace-nowrap shrink-0">
                                                 {{ $project->developer }}
                                             </span>
                                         @endif
@@ -526,7 +371,7 @@
                                 <div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between space-y-3">
                                     <div class="space-y-3">
                                         <!-- Thông số tổng quan chi tiết 4 ô cân đối -->
-                                        <div class="grid grid-cols-4 gap-1 py-1.5 px-1 bg-slate-50 rounded-xl border border-slate-100 text-center">
+                                        <div class="grid grid-cols-4 gap-2 py-2 px-2.5 bg-slate-50 rounded-xl border border-slate-100 text-center">
                                             <div class="truncate">
                                                 <span class="text-[9px] text-slate-400 uppercase font-semibold block">Quy mô</span>
                                                 <span class="text-[11px] font-extrabold text-slate-800 truncate block" title="{{ $project->overview_scale }}">{{ $project->overview_scale ?: '...' }}</span>
@@ -569,8 +414,8 @@
                                             <button 
                                                 type="button" 
                                                 id="btn-project-locator-{{ $project->id }}"
-                                                @click="selectProjectAndSwitchLocator({{ $project->id }}, '{{ addslashes($project->name) }}')"
-                                                class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition"
+                                                @click="selectProjectAndSwitchLocator({{ $project->id }}, '{{ addslashes($project->name) }}', '{{ addslashes($project->slug ?? ('du-an-' . $project->id)) }}')"
+                                                class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition whitespace-nowrap"
                                             >
                                                 <i class="fa-solid fa-map-location-dot"></i>
                                                 <span>Xem Sơ đồ Chỉ căn ({{ $project->unit_locator_count }})</span>
@@ -611,8 +456,23 @@
                     <!-- THANH ĐIỀU HƯỚNG PHÂN HỆ DỰ ÁN (SUBTABS: CHỈ CĂN - MẶT BẰNG - BẢNG HÀNG) -->
                     <!-- Nằm ngay dưới top header, gồm 3 nút: Chỉ căn, Mặt bằng, Bảng hàng (ứng với từng dự án) -->
                     <div class="shrink-0 bg-white px-3 py-1.5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between gap-2">
-                        <!-- Nhóm 3 nút chuyển subtab -->
+                        <!-- Nhóm nút chuyển subtab -->
                         <div class="flex items-center gap-1.5">
+                            <!-- Nút 0: Vị trí (Bản đồ 3D) -->
+                            <button 
+                                type="button" 
+                                @click="switchLocatorSubTab('location')" 
+                                :class="locatorSubTab === 'location' ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5"
+                            >
+                                <i class="fa-solid fa-location-dot text-[11px]" :class="locatorSubTab === 'location' ? 'text-white' : 'text-indigo-600'"></i>
+                                <span>Vị trí</span>
+                                <span 
+                                    :class="locatorSubTab === 'location' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'" 
+                                    class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold"
+                                >3D</span>
+                            </button>
+
                             <!-- Nút 1: Chỉ căn -->
                             <button 
                                 type="button"
@@ -687,6 +547,95 @@
                                 <span class="text-slate-400">Dự án:</span>
                                 <span class="font-bold text-slate-800 truncate max-w-[200px]" x-text="currentProject.name"></span>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB CON 0: VỊ TRÍ - BẢN ĐỒ 3D DỰ ÁN (MAPBOX GL JS + THREEBOX) -->
+                    <div x-show="locatorSubTab === 'location'" class="flex-1 min-h-0 flex flex-col h-full overflow-hidden">
+                        <div class="relative flex-1 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-900 min-h-[420px]">
+                            <!-- Token Missing Notice -->
+                            <template x-if="map3dReady && !map3dToken">
+                                <div class="absolute inset-0 z-30 bg-slate-900/90 flex items-center justify-center p-6 text-center">
+                                    <div class="max-w-md bg-white rounded-2xl p-6 space-y-3 shadow-xl">
+                                        <div class="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-lg">
+                                            <i class="fa-solid fa-cubes"></i>
+                                        </div>
+                                        <h4 class="text-sm font-bold text-slate-800">Bản đồ 3D đang được cập nhật</h4>
+                                        <p class="text-xs text-slate-500 leading-relaxed">
+                                            Tính năng Bản đồ 3D cho dự án đang được quản trị viên hoàn thiện cấu hình. Bạn có thể xem thông tin chi tiết căn hộ tại mục <strong>Chỉ căn</strong>.
+                                        </p>
+                                        <button type="button" @click="switchLocatorSubTab('units')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">
+                                            Xem Sơ đồ Chỉ căn
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- Loading Overlay -->
+                            <div x-show="map3dLoading" class="absolute inset-0 z-20 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center">
+                                <div class="bg-white/95 px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-bold text-slate-700">
+                                    <i class="fa-solid fa-spinner fa-spin text-blue-600"></i>
+                                    <span>Đang tải bản đồ 3D dự án...</span>
+                                </div>
+                            </div>
+
+                            <!-- Top-Left Overlay: Quỹ căn pill -->
+                            <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="switchLocatorSubTab('units')"
+                                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white text-slate-800 shadow-lg border border-slate-200/80 backdrop-blur text-xs font-bold transition transform hover:scale-[1.02]"
+                                    title="Xem danh sách quỹ căn chi tiết"
+                                >
+                                    <span class="text-slate-600">Quỹ căn</span>
+                                    <span class="text-slate-300">&bull;</span>
+                                    <span class="text-emerald-600 font-extrabold">
+                                        Còn <span x-text="map3dAvailableCount">0</span> căn
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
+                                </button>
+
+                                <div class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-full bg-slate-900/75 text-white backdrop-blur text-xs font-semibold shadow-md">
+                                    <i class="fa-solid fa-building text-amber-400"></i>
+                                    <span x-text="currentProject.name"></span>
+                                </div>
+                            </div>
+
+                            <!-- Top-Right Overlay: 2D/3D Toggle & Reset View -->
+                            <div class="absolute top-3 right-14 z-10 flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="toggleMap3dDimension()"
+                                    class="px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 shadow-md border border-slate-200 text-xs font-extrabold transition"
+                                    x-text="map3dIs3D ? '2D' : '3D'"
+                                    title="Chuyển đổi góc nhìn 2D / 3D"
+                                ></button>
+                                <button
+                                    type="button"
+                                    @click="resetMap3dCamera()"
+                                    class="px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 text-xs font-bold transition"
+                                    title="Về góc nhìn mặc định của dự án"
+                                >
+                                    <i class="fa-solid fa-crosshairs"></i>
+                                </button>
+                            </div>
+
+                            <!-- Bottom-Left Overlay: Nút Ẩn/Hiện khối xám -->
+                            <div class="absolute bottom-4 left-3 z-10 flex items-center bg-white/95 backdrop-blur p-1 rounded-xl shadow-lg border border-slate-200/80">
+                                <button
+                                    type="button"
+                                    @click="toggleMap3dBlocks()"
+                                    :class="map3dShowBlocks ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                                    class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1.5"
+                                    title="Bật/tắt các khối nhà xám xung quanh"
+                                >
+                                    <i class="fa-solid fa-cubes"></i>
+                                    <span x-text="map3dShowBlocks ? 'Ẩn khối xám' : 'Hiện khối xám'"></span>
+                                </button>
+                            </div>
+
+                            <!-- Map Container -->
+                            <div id="frontend-map-3d" class="w-full h-full"></div>
                         </div>
                     </div>
 
@@ -1467,97 +1416,6 @@
                 </div>
 
                 <!-- ============================================================== -->
-                <!-- MENU 2B: BẢN ĐỒ 3D DỰ ÁN (MAPBOX GL JS + THREEBOX)            -->
-                <!-- ============================================================== -->
-                <div x-show="activeMenu === 'map3d'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full flex flex-col min-h-0 overflow-hidden">
-                    <div class="relative flex-1 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-900 min-h-[480px]">
-                        <!-- Token Missing Notice (Admin configures token in /admin/settings) -->
-                        <template x-if="map3dReady && !map3dToken">
-                            <div class="absolute inset-0 z-30 bg-slate-900/90 flex items-center justify-center p-6 text-center">
-                                <div class="max-w-md bg-white rounded-2xl p-6 space-y-3 shadow-xl">
-                                    <div class="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-lg">
-                                        <i class="fa-solid fa-cubes"></i>
-                                    </div>
-                                    <h4 class="text-sm font-bold text-slate-800">Bản đồ 3D đang được cập nhật</h4>
-                                    <p class="text-xs text-slate-500 leading-relaxed">
-                                        Tính năng Bản đồ 3D cho dự án đang được quản trị viên hoàn thiện cấu hình. Bạn có thể xem thông tin chi tiết căn hộ tại mục <strong>Sơ đồ Chỉ căn BĐS</strong>.
-                                    </p>
-                                    <button type="button" @click="switchMenu('locator')" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition">
-                                        Xem Sơ đồ Chỉ căn
-                                    </button>
-                                </div>
-                            </div>
-                        </template>
-
-                        <!-- Loading Overlay -->
-                        <div x-show="map3dLoading" class="absolute inset-0 z-20 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center">
-                            <div class="bg-white/95 px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5 text-xs font-bold text-slate-700">
-                                <i class="fa-solid fa-spinner fa-spin text-blue-600"></i>
-                                <span>Đang tải bản đồ 3D dự án...</span>
-                            </div>
-                        </div>
-
-                        <!-- Top-Left Overlay: Quỹ căn pill -->
-                        <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2">
-                            <button
-                                type="button"
-                                @click="switchMenu('locator')"
-                                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/95 hover:bg-white text-slate-800 shadow-lg border border-slate-200/80 backdrop-blur text-xs font-bold transition transform hover:scale-[1.02]"
-                                title="Xem danh sách quỹ căn chi tiết"
-                            >
-                                <span class="text-slate-600">Quỹ căn</span>
-                                <span class="text-slate-300">•</span>
-                                <span class="text-emerald-600 font-extrabold">
-                                    Còn <span x-text="map3dAvailableCount">0</span> căn
-                                </span>
-                                <i class="fa-solid fa-chevron-right text-[10px] text-slate-400"></i>
-                            </button>
-
-                            <div class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-full bg-slate-900/75 text-white backdrop-blur text-xs font-semibold shadow-md">
-                                <i class="fa-solid fa-building text-amber-400"></i>
-                                <span x-text="currentProject.name"></span>
-                            </div>
-                        </div>
-
-                        <!-- Top-Right Overlay: 2D/3D Toggle & Reset View -->
-                        <div class="absolute top-3 right-14 z-10 flex items-center gap-1.5">
-                            <button
-                                type="button"
-                                @click="toggleMap3dDimension()"
-                                class="px-3 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 shadow-md border border-slate-200 text-xs font-extrabold transition"
-                                x-text="map3dIs3D ? '2D' : '3D'"
-                                title="Chuyển đổi góc nhìn 2D / 3D"
-                            ></button>
-                            <button
-                                type="button"
-                                @click="resetMap3dCamera()"
-                                class="px-2.5 py-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-700 shadow-md border border-slate-200 text-xs font-bold transition"
-                                title="Về góc nhìn mặc định của dự án"
-                            >
-                                <i class="fa-solid fa-crosshairs"></i>
-                            </button>
-                        </div>
-
-                        <!-- Bottom-Left Overlay: Nút Ẩn/Hiện khối xám -->
-                        <div class="absolute bottom-4 left-3 z-10 flex items-center bg-white/95 backdrop-blur p-1 rounded-xl shadow-lg border border-slate-200/80">
-                            <button
-                                type="button"
-                                @click="toggleMap3dBlocks()"
-                                :class="map3dShowBlocks ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-                                class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1.5"
-                                title="Bật/tắt các khối nhà xám xung quanh"
-                            >
-                                <i class="fa-solid fa-cubes"></i>
-                                <span x-text="map3dShowBlocks ? 'Ẩn khối xám' : 'Hiện khối xám'"></span>
-                            </button>
-                        </div>
-
-                        <!-- Map Container -->
-                        <div id="frontend-map-3d" class="w-full h-full"></div>
-                    </div>
-                </div>
-
-                <!-- ============================================================== -->
                 <!-- MENU 4: BẢNG TÍNH VAY MUA NHÀ & LÃI SUẤT (LOAN CALCULATOR)      -->
                 <!-- ============================================================== -->
                 <div x-show="activeMenu === 'calculator'" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" class="h-full flex flex-col min-h-0 overflow-hidden space-y-2">
@@ -1912,13 +1770,15 @@
             </div>
 
             <!-- FOOTER CƠ BẢN -->
-            <footer class="shrink-0 bg-white border-t border-slate-200/80 px-3 sm:px-4 py-1.5 flex flex-col sm:flex-row items-center justify-between gap-0.5 sm:gap-3 text-[10px] sm:text-[11px] text-slate-500">
-                <p class="whitespace-nowrap">
-                    &copy; {{ date('Y') }} <span class="font-bold text-slate-700">INDOCHINE</span> &middot; BĐS &amp; Sơ Đồ Chỉ Căn
-                </p>
-                <p class="hidden sm:block truncate text-slate-400">
-                    Thông tin, hình ảnh và giá bán chỉ mang tính tham khảo.
-                </p>
+            <footer class="shrink-0 bg-white border-t border-slate-200/80 text-[10px] sm:text-[11px] text-slate-500">
+                <div class="max-w-7xl mx-auto w-full px-3 sm:px-6 py-2 flex flex-col sm:flex-row items-center justify-between gap-0.5 sm:gap-3">
+                    <p class="whitespace-nowrap">
+                        &copy; {{ date('Y') }} <span class="font-bold text-slate-700">INDOCHINE</span> &middot; BĐS &amp; Sơ Đồ Chỉ Căn
+                    </p>
+                    <p class="hidden sm:block truncate text-slate-400">
+                        Thông tin, hình ảnh và giá bán chỉ mang tính tham khảo.
+                    </p>
+                </div>
             </footer>
 
         </main>
@@ -2558,7 +2418,7 @@
                 lightboxImage: '',
                 lightboxTitle: '',
                 userProfileTab: 'info',
-                locatorSubTab: 'units',
+                locatorSubTab: 'location',
                 isDownloadingPoster: false,
                 map3dReady: false,
                 map3dLoading: false,
@@ -2606,6 +2466,7 @@
                 currentProject: {
                     id: {{ $activeProject->id ?? 826 }},
                     name: '{{ addslashes($activeProject->name ?? "IMPERIA SKY PARK") }}',
+                    slug: '{{ addslashes($activeProject->slug ?? ("du-an-" . ($activeProject->id ?? 826))) }}',
                     address: '{{ addslashes($activeProject->address ?? "Nam An Khánh, Hoài Đức, Hà Nội") }}'
                 },
 
@@ -2745,7 +2606,7 @@
                         } else {
                             this.locatorSubTab = 'units';
                         }
-                    } else if (requestedTab && ['units', 'floorplans', 'inventory'].includes(requestedTab)) {
+                    } else if (requestedTab && ['location', 'units', 'floorplans', 'inventory'].includes(requestedTab)) {
                         if (requestedTab === 'inventory' && !this.hasInventoryActive) {
                             this.locatorSubTab = 'units';
                         } else {
@@ -2754,6 +2615,12 @@
                                 this.loadProjectSheetInventory(this.currentProject.id);
                             }
                         }
+                    }
+
+                    // Nếu truy cập menu map3d, chuyển vào locator subtab location
+                    if (this.activeMenu === 'map3d') {
+                        this.activeMenu = 'locator';
+                        this.locatorSubTab = 'location';
                     }
 
                     // Nếu menu đang chọn thuộc các mục tạm ẩn, chuyển về projects
@@ -2771,7 +2638,7 @@
                         this.selectedUnit = this.unitsList[0];
                     }
 
-                    if (this.activeMenu === 'map3d') {
+                    if (this.activeMenu === 'locator' && this.locatorSubTab === 'location') {
                         this.$nextTick(() => this.loadFrontendMap3d());
                     }
 
@@ -2792,13 +2659,14 @@
                         this.mobileMenuOpen = false;
 
                         if (menuKey === 'locator') {
-                            this.locatorSubTab = 'units';
+                            this.locatorSubTab = 'location';
                             if (this.unitsList && this.unitsList.length > 0 && !this.selectedUnit) {
                                 this.selectedUnit = this.unitsList[0];
                             }
                             if (this.floorplansList && this.floorplansList.length > 0 && !this.selectedFloorplan) {
                                 this.selectedFloorplan = this.floorplansList[0];
                             }
+                            this.$nextTick(() => this.loadFrontendMap3d());
                         }
 
                         if (menuKey === 'map3d') {
@@ -2806,8 +2674,20 @@
                         }
 
                         // Cập nhật URL sạch không làm reload trang
-                        const url = new URL(window.location);
-                        url.searchParams.set('menu', menuKey);
+                        const baseFrontendUrl = @json(rtrim(url('/'), '/'));
+                        const targetPath = (menuKey === 'locator' && this.currentProject?.slug)
+                            ? this.currentProject.slug
+                            : menuKey;
+                        const url = new URL(`${baseFrontendUrl}/${encodeURIComponent(targetPath)}`, window.location.origin);
+                        const currentParams = new URLSearchParams(window.location.search);
+                        currentParams.delete('menu');
+                        if (menuKey === 'projects' || menuKey === 'locator') {
+                            currentParams.delete('project_id');
+                        }
+                        if (menuKey === 'projects') {
+                            currentParams.delete('tab');
+                        }
+                        currentParams.forEach((value, key) => url.searchParams.set(key, value));
                         window.history.replaceState({}, '', url);
 
                         // Cuộn lên đầu trang
@@ -3045,14 +2925,23 @@
                 },
 
                 // Đổi dự án nhanh từ Header chung của Chỉ căn & Bản đồ 3D
-                async switchProjectFromHeader(projectId) {
+                async switchProjectFromHeader(projectId, projectSlug = null) {
                     const id = Number(projectId);
                     if (!id || id === Number(this.currentProject.id)) return;
                     this.currentProject.id = id;
+                    if (projectSlug) {
+                        this.currentProject.slug = projectSlug;
+                    }
 
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('project_id', id);
-                    window.history.replaceState({}, '', url);
+                    const baseFrontendUrl = @json(rtrim(url('/'), '/'));
+                    if (this.activeMenu === 'locator' && this.currentProject.slug) {
+                        const slugUrl = new URL(`${baseFrontendUrl}/${encodeURIComponent(this.currentProject.slug)}`, window.location.origin);
+                        window.history.replaceState({}, '', slugUrl);
+                    } else {
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('project_id', id);
+                        window.history.replaceState({}, '', url);
+                    }
 
                     try {
                         const unitsApiTemplate = @json(route('frontend.project.units', ['projectId' => '__PROJECT_ID__']));
@@ -3084,23 +2973,23 @@
                         console.error('Error switching project from header:', error);
                     }
 
-                    if (this.activeMenu === 'map3d') {
-                        this.loadFrontendMap3d();
+                    if (this.activeMenu === 'locator' && this.locatorSubTab === 'location') {
+                        this.$nextTick(() => this.loadFrontendMap3d());
                     } else if (this.activeMenu === 'locator' && this.locatorSubTab === 'inventory' && this.hasInventoryActive) {
                         this.loadProjectSheetInventory(id);
                     }
                 },
 
                 // Chọn dự án và nhảy ngay tới mục Sơ đồ chỉ căn / mặt bằng
-                async selectProjectAndSwitchLocator(projectId, projectName) {
+                async selectProjectAndSwitchLocator(projectId, projectName, projectSlug = null) {
                     console.log('DEBUG: Selecting Project ID:', projectId, 'Name:', projectName);
                     this.currentProject.id = projectId;
                     this.currentProject.name = projectName;
+                    this.currentProject.slug = projectSlug || ('du-an-' + projectId);
 
-                    // Giữ ID dự án trong URL để có thể chia sẻ link mở trực tiếp sơ đồ dự án này.
-                    const projectUrl = new URL(window.location.href);
-                    projectUrl.searchParams.set('menu', 'locator');
-                    projectUrl.searchParams.set('project_id', projectId);
+                    // Cập nhật URL thành /{slug} để có thể chia sẻ link mở trực tiếp dự án này.
+                    const baseFrontendUrl = @json(rtrim(url('/'), '/'));
+                    const projectUrl = new URL(`${baseFrontendUrl}/${encodeURIComponent(this.currentProject.slug)}`, window.location.origin);
                     window.history.replaceState({}, '', projectUrl);
                     
                     // Gọi API lấy dữ liệu dự án mới
@@ -3136,15 +3025,8 @@
                     }
 
                     this.switchMenu('locator');
-                    if (this.locatorSubTab === 'inventory') {
-                        if (this.hasInventoryActive) {
-                            this.loadProjectSheetInventory(projectId);
-                        } else {
-                            this.locatorSubTab = 'units';
-                        }
-                    } else if (!this.locatorSubTab) {
-                        this.locatorSubTab = 'units';
-                    }
+                    this.locatorSubTab = 'location';
+                    this.$nextTick(() => this.loadFrontendMap3d());
                     this.selectedUnit = (this.unitsList && this.unitsList.length > 0) ? this.unitsList[0] : null;
                     this.selectedFloorplan = (this.floorplansList && this.floorplansList.length > 0) ? this.floorplansList[0] : null;
                     this.mobileUnitPanelOpen = false;
@@ -3152,7 +3034,7 @@
                     this.resetUnitFilters();
                 },
 
-                // Chuyển tab con trong Sơ đồ dự án: Chỉ căn, Mặt bằng, Bảng hàng
+                // Chuyển tab con trong Sơ đồ dự án: Vị trí (3D), Chỉ căn, Mặt bằng, Bảng hàng
                 switchLocatorSubTab(tabKey) {
                     if (tabKey === 'inventory' && !this.hasInventoryActive) {
                         return;
@@ -3164,7 +3046,9 @@
                     url.searchParams.set('tab', tabKey);
                     window.history.replaceState({}, '', url);
 
-                    if (tabKey === 'inventory') {
+                    if (tabKey === 'location') {
+                        this.$nextTick(() => this.loadFrontendMap3d());
+                    } else if (tabKey === 'inventory') {
                         this.loadProjectSheetInventory(this.currentProject.id);
                     }
                 },
