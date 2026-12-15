@@ -122,21 +122,7 @@
                     </div>
                 </a>
 
-                <!-- 2. DANH SÁCH MENU NGANG (DESKTOP) -->
-                <div class="hidden lg:flex items-center gap-1.5 xl:gap-2 overflow-x-auto no-scrollbar">
-                    <!-- Menu 1: Khám phá Dự án -->
-                    <button
-                        type="button"
-                        @click="switchMenu('projects')"
-                        :class="activeMenu === 'projects' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/80'"
-                        class="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs xl:text-sm font-semibold transition-all whitespace-nowrap group"
-                    >
-                        <i class="fa-solid fa-city text-sm group-hover:text-blue-400 transition" :class="activeMenu === 'projects' ? 'text-white' : 'text-slate-400'"></i>
-                        <span>Khám phá Dự án</span>
-                    </button>
-                </div>
-
-                <!-- 3. TÀI KHOẢN NGƯỜI DÙNG & NÚT MOBILE -->
+                <!-- 2. TÀI KHOẢN NGƯỜI DÙNG -->
                 <div class="flex items-center gap-2 shrink-0">
                     @auth
                         @if(auth()->user()->isAdmin())
@@ -241,40 +227,7 @@
                             <span>Đăng nhập</span>
                         </button>
                     @endauth
-
-                    <!-- Nút mở menu trên Mobile -->
-                    <button
-                        type="button"
-                        @click="mobileMenuOpen = !mobileMenuOpen"
-                        class="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition"
-                        title="Mở menu"
-                    >
-                        <i class="fa-solid text-sm" :class="mobileMenuOpen ? 'fa-xmark' : 'fa-bars'"></i>
-                    </button>
                 </div>
-            </div>
-
-            <!-- MENU XỔ XUỐNG TRÊN MOBILE (Dưới 1024px) -->
-            <div
-                x-show="mobileMenuOpen"
-                x-cloak
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 -translate-y-2"
-                x-transition:enter-end="opacity-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 translate-y-0"
-                x-transition:leave-end="opacity-0 -translate-y-2"
-                class="lg:hidden border-t border-slate-800 bg-slate-900/95 px-3 py-3 space-y-1.5"
-            >
-                <button
-                    type="button"
-                    @click="switchMenu('projects')"
-                    :class="activeMenu === 'projects' ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'text-slate-300 hover:text-white hover:bg-slate-800/80'"
-                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all text-left"
-                >
-                    <i class="fa-solid fa-city text-sm w-5 text-center" :class="activeMenu === 'projects' ? 'text-white' : 'text-slate-400'"></i>
-                    <span>Khám phá Dự án</span>
-                </button>
             </div>
         </nav>
 

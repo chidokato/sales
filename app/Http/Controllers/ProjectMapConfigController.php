@@ -163,12 +163,12 @@ class ProjectMapConfigController extends Controller
             'overlay_width_m' => 'nullable|numeric|min:10|max:20000',
             'overlay_height_m' => 'nullable|numeric|min:10|max:20000',
             'overlay_opacity' => 'nullable|numeric|min:0.1|max:1',
-            'overlay_image_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:25600',
+            'overlay_image_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:102400',
             'zones' => 'nullable|string',
             'model_3d_file' => [
                 'nullable',
                 'file',
-                'max:51200',
+                'max:102400',
                 function ($attribute, $value, $fail) {
                     $ext = strtolower($value->getClientOriginalExtension());
                     if (!in_array($ext, ['glb', 'gltf'], true)) {
