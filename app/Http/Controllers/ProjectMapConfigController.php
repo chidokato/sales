@@ -146,19 +146,25 @@ class ProjectMapConfigController extends Controller
     public function update(Request $request, int $projectId)
     {
         $validated = $request->validate([
+            'map_type' => 'nullable|in:3d_model,aerial_image',
             'longitude' => 'required|numeric|between:-180,180',
             'latitude' => 'required|numeric|between:-90,90',
             'altitude' => 'nullable|numeric|between:-500,5000',
             'rotation_x' => 'nullable|numeric|between:-360,360',
             'rotation_y' => 'nullable|numeric|between:-360,360',
             'rotation_z' => 'nullable|numeric|between:-360,360',
-            'scale' => 'required|numeric|min:0.01|max:100',
+            'scale' => 'nullable|numeric|min:0.01|max:100',
             'default_zoom' => 'nullable|numeric|min:1|max:22',
             'default_pitch' => 'nullable|numeric|min:0|max:85',
             'default_bearing' => 'nullable|numeric|between:-180,180',
             'is_active' => 'nullable|boolean',
             'use_sample_model' => 'nullable|boolean',
-            'exclude_osm_radius' => 'nullable|numeric|min:0|max:500',
+            'exclude_osm_radius' => 'nullable|numeric|min:0|max:5000',
+            'overlay_width_m' => 'nullable|numeric|min:10|max:20000',
+            'overlay_height_m' => 'nullable|numeric|min:10|max:20000',
+            'overlay_opacity' => 'nullable|numeric|min:0.1|max:1',
+            'overlay_image_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:25600',
+            'zones' => 'nullable|string',
             'model_3d_file' => [
                 'nullable',
                 'file',
@@ -174,6 +180,7 @@ class ProjectMapConfigController extends Controller
 
         $existing = ProjectMapConfig::where('project_id', $projectId)->first();
         $modelPath = $existing?->model_3d_path ?: 'models/sample-tower.glb';
+        $overlayPath = $existing?->overlay_image_path;
 
         if ($request->boolean('use_sample_model')) {
             $modelPath = 'models/sample-tower.glb';
@@ -187,6 +194,17 @@ class ProjectMapConfigController extends Controller
 
             if ($existing && $existing->model_3d_path && $existing->model_3d_path !== 'models/sample-tower.glb') {
                 Storage::disk('public')->delete($existing->model_3d_path);
+            }
+        }
+
+        if ($request->hasFile('overlay_image_file')) {
+            $imgFile = $request->file('overlay_image_file');
+            $imgExt = strtolower($imgFile->getClientOriginalExtension());
+            $imgName = 'project-' . $projectId . '-aerial-' . time() . '.' . $imgExt;
+            $overlayPath = $imgFile->storeAs('overlays', $imgName, 'public');
+
+            if ($existing && $existing->overlay_image_path) {
+                Storage::disk('public')->delete($existing->overlay_image_path);
             }
         }
 
@@ -206,21 +224,33 @@ class ProjectMapConfigController extends Controller
             ];
         }
 
+        $zonesData = $existing?->zones;
+        if ($request->has('zones')) {
+            $decodedZones = json_decode((string) $request->input('zones', '[]'), true);
+            $zonesData = is_array($decodedZones) ? array_values($decodedZones) : [];
+        }
+
         $config = ProjectMapConfig::updateOrCreate(
             ['project_id' => $projectId],
             [
+                'map_type' => $validated['map_type'] ?? ($existing?->map_type ?: '3d_model'),
                 'longitude' => $validated['longitude'],
                 'latitude' => $validated['latitude'],
                 'altitude' => $validated['altitude'] ?? 0,
                 'rotation_x' => $validated['rotation_x'] ?? 90,
                 'rotation_y' => $validated['rotation_y'] ?? 0,
                 'rotation_z' => $validated['rotation_z'] ?? 0,
-                'scale' => $validated['scale'],
+                'scale' => $validated['scale'] ?? ($existing?->scale ?: 1),
                 'default_zoom' => $validated['default_zoom'] ?? 16.2,
                 'default_pitch' => $validated['default_pitch'] ?? 60,
                 'default_bearing' => $validated['default_bearing'] ?? -20,
                 'model_3d_path' => $modelPath,
+                'overlay_image_path' => $overlayPath,
+                'overlay_width_m' => $validated['overlay_width_m'] ?? ($existing?->overlay_width_m ?: 800),
+                'overlay_height_m' => $validated['overlay_height_m'] ?? $existing?->overlay_height_m,
+                'overlay_opacity' => $validated['overlay_opacity'] ?? ($existing?->overlay_opacity ?: 0.90),
                 'exclude_osm_bbox' => $excludeBbox,
+                'zones' => $zonesData,
                 'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
             ]
         );
@@ -231,6 +261,7 @@ class ProjectMapConfigController extends Controller
                 'message' => 'Đã lưu cấu hình Bản đồ 3D thành công.',
                 'config' => $config,
                 'model_url' => $config->model_url,
+                'overlay_image_url' => $config->overlay_image_url,
             ]);
         }
 

@@ -232,12 +232,6 @@
                             </div>
                         </div>
                     @else
-                        <a
-                            href="{{ route('login') }}"
-                            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition whitespace-nowrap"
-                        >
-                            <span>Đăng nhập quản trị</span>
-                        </a>
                         <button
                             type="button"
                             @click="loginModalOpen = true"
@@ -615,6 +609,17 @@
                                     <i class="fa-solid fa-building text-amber-400"></i>
                                     <span x-text="currentProject.name"></span>
                                 </div>
+
+                                <div
+                                    x-show="map3dHoveredZoneName"
+                                    x-cloak
+                                    x-transition.opacity.duration.150ms
+                                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/90 text-white backdrop-blur text-xs font-bold shadow-lg border border-white/15"
+                                >
+                                    <span class="w-2.5 h-2.5 rounded-full animate-pulse" :style="'background:' + map3dHoveredZoneColor"></span>
+                                    <span x-text="map3dHoveredZoneName"></span>
+                                    <span class="text-[10px] text-slate-300 font-normal">• Bấm để xem chi tiết</span>
+                                </div>
                             </div>
 
                             <!-- Top-Right Overlay: 2D/3D Toggle & Reset View -->
@@ -649,6 +654,57 @@
                                     <span x-text="map3dShowBlocks ? 'Ẩn khối xám' : 'Hiện khối xám'"></span>
                                 </button>
                             </div>
+
+                            <!-- Popup chi tiết Phân khu khi click -->
+                            <template x-if="map3dSelectedZone">
+                                <div class="absolute inset-0 z-30 bg-slate-900/35 backdrop-blur-[1px] flex items-center justify-center p-4" @click.self="closeMap3dZonePopup()">
+                                    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-[fadeIn_0.15s_ease-out]">
+                                        <div class="h-1.5 w-full" :style="'background:' + (map3dSelectedZone.color || '#f59e0b')"></div>
+                                        <div class="p-5 space-y-3.5">
+                                            <div class="flex items-start justify-between gap-3">
+                                                <div>
+                                                    <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 mb-1">
+                                                        <span class="w-2 h-2 rounded-full" :style="'background:' + (map3dSelectedZone.color || '#f59e0b')"></span>
+                                                        <span>Phân khu dự án</span>
+                                                    </div>
+                                                    <h4 class="text-base font-extrabold text-slate-900" x-text="map3dSelectedZone.name"></h4>
+                                                    <p x-show="map3dSelectedZone.subtitle" class="text-xs font-medium text-slate-500 mt-0.5" x-text="map3dSelectedZone.subtitle"></p>
+                                                </div>
+                                                <button type="button" @click="closeMap3dZonePopup()" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+                                                    <i class="fa-solid fa-xmark text-xs"></i>
+                                                </button>
+                                            </div>
+
+                                            <div x-show="map3dSelectedZone.area || map3dSelectedZone.units_count || map3dSelectedZone.price_range" class="grid grid-cols-3 gap-2">
+                                                <div x-show="map3dSelectedZone.area" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                                                    <p class="text-[10px] text-slate-400 font-semibold">Quy mô</p>
+                                                    <p class="text-xs font-bold text-slate-800 mt-0.5" x-text="map3dSelectedZone.area"></p>
+                                                </div>
+                                                <div x-show="map3dSelectedZone.units_count" class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                                                    <p class="text-[10px] text-slate-400 font-semibold">Số lượng</p>
+                                                    <p class="text-xs font-bold text-slate-800 mt-0.5" x-text="map3dSelectedZone.units_count"></p>
+                                                </div>
+                                                <div x-show="map3dSelectedZone.price_range" class="p-2.5 rounded-xl bg-amber-50 border border-amber-100">
+                                                    <p class="text-[10px] text-amber-600 font-semibold">Giá tham khảo</p>
+                                                    <p class="text-xs font-bold text-amber-700 mt-0.5" x-text="map3dSelectedZone.price_range"></p>
+                                                </div>
+                                            </div>
+
+                                            <p x-show="map3dSelectedZone.description" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line" x-text="map3dSelectedZone.description"></p>
+
+                                            <div class="flex items-center gap-2 pt-1">
+                                                <button type="button" @click="closeMap3dZonePopup(); switchLocatorSubTab('units')" class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                                                    <i class="fa-solid fa-layer-group"></i>
+                                                    <span>Xem Sơ đồ Chỉ căn</span>
+                                                </button>
+                                                <button type="button" @click="closeMap3dZonePopup(); consultationModalOpen = true" class="py-2 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                                                    <i class="fa-regular fa-comment-dots mr-1"></i>Tư vấn
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
 
                             <!-- Map Container -->
                             <div id="frontend-map-3d" class="w-full h-full"></div>
@@ -2445,6 +2501,9 @@
                 map3dLoadedProjectId: null,
                 map3dStyle: 'mapbox://styles/mapbox/streets-v12',
                 map3dShowBlocks: true,
+                map3dHoveredZoneName: '',
+                map3dHoveredZoneColor: '#f59e0b',
+                map3dSelectedZone: null,
 
                 // Tiêu đề & mô tả cho từng menu
                 menuTitles: {
@@ -2760,9 +2819,202 @@
                         return ['==', 'extrude', 'true'];
                     };
 
+                    const computeOverlayCoords = (c) => {
+                        const lng = Number(c.longitude) || 105.7885;
+                        const lat = Number(c.latitude) || 20.9965;
+                        const w = Math.max(10, Number(c.overlay_width_m) || 800);
+                        const h = Math.max(10, Number(c.overlay_height_m) || Math.round(w * 0.75));
+                        const angleDeg = Number(c.rotation_z) || 0;
+
+                        const metersPerDegLat = 111320;
+                        const metersPerDegLng = 111320 * Math.max(Math.cos(lat * Math.PI / 180), 0.1);
+                        const hw = w / 2;
+                        const hh = h / 2;
+                        const theta = -angleDeg * Math.PI / 180;
+                        const cosT = Math.cos(theta);
+                        const sinT = Math.sin(theta);
+
+                        return [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]].map(([dx, dy]) => {
+                            const rx = dx * cosT - dy * sinT;
+                            const ry = dx * sinT + dy * cosT;
+                            return [lng + rx / metersPerDegLng, lat + ry / metersPerDegLat];
+                        });
+                    };
+
+                    const syncFrontendOverlay = (fromStyleLoad = false) => {
+                        const currentCfg = this.map3dConfig;
+                        if (!engine.map) return;
+                        if (!fromStyleLoad && !engine.map.isStyleLoaded()) {
+                            engine.map.once('style.load', () => syncFrontendOverlay(true));
+                            return;
+                        }
+                        const sourceId = 'masterplan-overlay';
+                        const layerId = 'masterplan-overlay-layer';
+
+                        if (!currentCfg || currentCfg.map_type !== 'aerial_image' || !currentCfg.overlay_image_url) {
+                            if (engine.map.getLayer(layerId)) engine.map.removeLayer(layerId);
+                            if (engine.map.getSource(sourceId)) engine.map.removeSource(sourceId);
+                            return;
+                        }
+
+                        const coords = computeOverlayCoords(currentCfg);
+                        const opacity = Number(currentCfg.overlay_opacity) || 0.9;
+                        const existingSource = engine.map.getSource(sourceId);
+                        if (existingSource) {
+                            existingSource.updateImage({ url: currentCfg.overlay_image_url, coordinates: coords });
+                            if (engine.map.getLayer(layerId)) {
+                                engine.map.setPaintProperty(layerId, 'raster-opacity', opacity);
+                            }
+                        } else {
+                            engine.map.addSource(sourceId, {
+                                type: 'image',
+                                url: currentCfg.overlay_image_url,
+                                coordinates: coords
+                            });
+                            const beforeId = engine.map.getLayer('3d-buildings-gray') ? '3d-buildings-gray' : undefined;
+                            engine.map.addLayer({
+                                id: layerId,
+                                type: 'raster',
+                                source: sourceId,
+                                paint: {
+                                    'raster-opacity': opacity,
+                                    'raster-fade-duration': 0
+                                }
+                            }, beforeId);
+                        }
+                    };
+
+                    const syncFrontendZones = (fromStyleLoad = false) => {
+                        const currentCfg = this.map3dConfig;
+                        if (!engine.map) return;
+                        if (!fromStyleLoad && !engine.map.isStyleLoaded()) {
+                            engine.map.once('style.load', () => syncFrontendZones(true));
+                            return;
+                        }
+                        const srcId = 'map-zones-source';
+                        const zones = Array.isArray(currentCfg?.zones) ? currentCfg.zones : [];
+                        const features = zones
+                            .filter(z => Array.isArray(z.coordinates) && z.coordinates.length >= 3)
+                            .map((z, idx) => ({
+                                type: 'Feature',
+                                id: idx,
+                                properties: {
+                                    zone_index: idx,
+                                    name: z.name || '',
+                                    color: z.color || '#f59e0b',
+                                },
+                                geometry: {
+                                    type: 'Polygon',
+                                    coordinates: [[...z.coordinates, z.coordinates[0]]]
+                                }
+                            }));
+                        const fc = { type: 'FeatureCollection', features };
+
+                        if (engine.map.getSource(srcId)) {
+                            engine.map.getSource(srcId).setData(fc);
+                            return;
+                        }
+
+                        engine.map.addSource(srcId, { type: 'geojson', data: fc });
+                        engine.map.addLayer({
+                            id: 'map-zones-fill',
+                            type: 'fill',
+                            source: srcId,
+                            paint: {
+                                'fill-color': ['get', 'color'],
+                                'fill-opacity': [
+                                    'case',
+                                    ['boolean', ['feature-state', 'hover'], false], 0.38,
+                                    0.06
+                                ]
+                            }
+                        });
+                        engine.map.addLayer({
+                            id: 'map-zones-glow',
+                            type: 'line',
+                            source: srcId,
+                            paint: {
+                                'line-color': ['get', 'color'],
+                                'line-width': [
+                                    'case',
+                                    ['boolean', ['feature-state', 'hover'], false], 12,
+                                    0
+                                ],
+                                'line-blur': 6,
+                                'line-opacity': [
+                                    'case',
+                                    ['boolean', ['feature-state', 'hover'], false], 0.85,
+                                    0
+                                ]
+                            }
+                        });
+                        engine.map.addLayer({
+                            id: 'map-zones-outline',
+                            type: 'line',
+                            source: srcId,
+                            paint: {
+                                'line-color': [
+                                    'case',
+                                    ['boolean', ['feature-state', 'hover'], false], '#ffffff',
+                                    ['get', 'color']
+                                ],
+                                'line-width': [
+                                    'case',
+                                    ['boolean', ['feature-state', 'hover'], false], 2.8,
+                                    1.2
+                                ],
+                                'line-opacity': [
+                                    'case',
+                                    ['boolean', ['feature-state', 'hover'], false], 1,
+                                    0.45
+                                ]
+                            }
+                        });
+
+                        let hoveredId = null;
+                        engine.map.on('mousemove', 'map-zones-fill', (e) => {
+                            if (!e.features || !e.features.length) return;
+                            const feat = e.features[0];
+                            if (hoveredId !== null && hoveredId !== feat.id) {
+                                engine.map.setFeatureState({ source: srcId, id: hoveredId }, { hover: false });
+                            }
+                            hoveredId = feat.id;
+                            engine.map.setFeatureState({ source: srcId, id: hoveredId }, { hover: true });
+                            engine.map.getCanvas().style.cursor = 'pointer';
+                            this.map3dHoveredZoneName = feat.properties.name || 'Phân khu';
+                            this.map3dHoveredZoneColor = feat.properties.color || '#f59e0b';
+                        });
+
+                        engine.map.on('mouseleave', 'map-zones-fill', () => {
+                            if (hoveredId !== null) {
+                                engine.map.setFeatureState({ source: srcId, id: hoveredId }, { hover: false });
+                            }
+                            hoveredId = null;
+                            engine.map.getCanvas().style.cursor = '';
+                            this.map3dHoveredZoneName = '';
+                        });
+
+                        engine.map.on('click', 'map-zones-fill', (e) => {
+                            if (!e.features || !e.features.length) return;
+                            const idx = e.features[0].properties.zone_index;
+                            const list = Array.isArray(this.map3dConfig?.zones) ? this.map3dConfig.zones : [];
+                            if (list[idx]) {
+                                this.map3dSelectedZone = list[idx];
+                            }
+                        });
+                    };
+
                     const loadBuildingIntoScene = () => {
                         const currentCfg = this.map3dConfig;
-                        if (!engine.buildingGroup || !currentCfg?.model_url) return;
+                        if (!engine.buildingGroup) return;
+                        if (currentCfg?.map_type === 'aerial_image') {
+                            while (engine.buildingGroup.children.length > 0) {
+                                engine.buildingGroup.remove(engine.buildingGroup.children[0]);
+                            }
+                            if (engine.map) engine.map.triggerRepaint();
+                            return;
+                        }
+                        if (!currentCfg?.model_url) return;
                         const loader = new THREE.GLTFLoader();
                         loader.load(
                             currentCfg.model_url,
@@ -2783,12 +3035,14 @@
                         );
                     };
 
+                    const initialPitch = Number(cfg.default_pitch) > 0 ? Number(cfg.default_pitch) : 55;
+
                     if (engine.map) {
                         engine.map.resize();
                         engine.map.flyTo({
                             center: [cfg.longitude, cfg.latitude],
                             zoom: cfg.default_zoom || 16.2,
-                            pitch: cfg.default_pitch ?? 60,
+                            pitch: initialPitch,
                             bearing: cfg.default_bearing ?? -20
                         });
                         if (engine.map.getLayer('3d-buildings-gray')) {
@@ -2798,6 +3052,8 @@
                             this.map3dLoadedProjectId = projectId;
                             loadBuildingIntoScene();
                         }
+                        syncFrontendOverlay();
+                        syncFrontendZones();
                         return;
                     }
 
@@ -2807,7 +3063,7 @@
                         style: this.map3dStyle,
                         center: [cfg.longitude, cfg.latitude],
                         zoom: cfg.default_zoom || 16.2,
-                        pitch: cfg.default_pitch ?? 60,
+                        pitch: initialPitch,
                         bearing: cfg.default_bearing ?? -20,
                         antialias: true
                     });
@@ -2815,7 +3071,7 @@
                     map.addControl(new mapboxgl.NavigationControl(), 'top-right');
                     engine.map = map;
                     this.map3dLoadedProjectId = projectId;
-                    this.map3dIs3D = (cfg.default_pitch ?? 60) > 0;
+                    this.map3dIs3D = initialPitch > 0;
 
                     const self = this;
                     map.on('style.load', () => {
@@ -2877,6 +3133,7 @@
                             render: function (gl, matrix) {
                                 const currentCfg = self.map3dConfig;
                                 if (!engine.renderer || !engine.scene || !engine.camera || !currentCfg) return;
+                                if (currentCfg.map_type === 'aerial_image') return;
 
                                 const mercator = mapboxgl.MercatorCoordinate.fromLngLat(
                                     [Number(currentCfg.longitude), Number(currentCfg.latitude)],
@@ -2904,14 +3161,21 @@
                                 engine.map.triggerRepaint();
                             }
                         });
+                        syncFrontendOverlay(true);
+                        syncFrontendZones(true);
                     });
+                },
+
+                closeMap3dZonePopup() {
+                    this.map3dSelectedZone = null;
                 },
 
                 toggleMap3dDimension() {
                     const map = window._idcFrontendMap3d?.map;
                     if (!map) return;
                     this.map3dIs3D = !this.map3dIs3D;
-                    const targetPitch = this.map3dIs3D ? (this.map3dConfig?.default_pitch ?? 60) : 0;
+                    const pitch3d = Number(this.map3dConfig?.default_pitch) > 0 ? Number(this.map3dConfig.default_pitch) : 55;
+                    const targetPitch = this.map3dIs3D ? pitch3d : 0;
                     map.easeTo({ pitch: targetPitch, duration: 600 });
                 },
 
@@ -2919,11 +3183,12 @@
                     const map = window._idcFrontendMap3d?.map;
                     if (!map || !this.map3dConfig) return;
                     const cfg = this.map3dConfig;
-                    this.map3dIs3D = (cfg.default_pitch ?? 60) > 0;
+                    const pitch3d = Number(cfg.default_pitch) > 0 ? Number(cfg.default_pitch) : 55;
+                    this.map3dIs3D = true;
                     map.flyTo({
                         center: [cfg.longitude, cfg.latitude],
                         zoom: cfg.default_zoom || 16.2,
-                        pitch: cfg.default_pitch ?? 60,
+                        pitch: pitch3d,
                         bearing: cfg.default_bearing ?? -20,
                         duration: 900
                     });

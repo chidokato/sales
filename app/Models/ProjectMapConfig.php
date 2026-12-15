@@ -12,6 +12,7 @@ class ProjectMapConfig extends Model
 
     protected $fillable = [
         'project_id',
+        'map_type',
         'longitude',
         'latitude',
         'altitude',
@@ -23,7 +24,12 @@ class ProjectMapConfig extends Model
         'default_pitch',
         'default_bearing',
         'model_3d_path',
+        'overlay_image_path',
+        'overlay_width_m',
+        'overlay_height_m',
+        'overlay_opacity',
         'exclude_osm_bbox',
+        'zones',
         'is_active',
     ];
 
@@ -39,7 +45,11 @@ class ProjectMapConfig extends Model
         'default_zoom' => 'float',
         'default_pitch' => 'float',
         'default_bearing' => 'float',
+        'overlay_width_m' => 'float',
+        'overlay_height_m' => 'float',
+        'overlay_opacity' => 'float',
         'exclude_osm_bbox' => 'array',
+        'zones' => 'array',
         'is_active' => 'boolean',
     ];
 
@@ -57,6 +67,22 @@ class ProjectMapConfig extends Model
         }
 
         return route('admin.unit-locators.media', ['path' => ltrim($this->model_3d_path, '/')]);
+    }
+
+    /**
+     * Trả về URL công khai để tải ảnh mặt bằng tổng thể từ trên cao.
+     */
+    public function getOverlayImageUrlAttribute(): ?string
+    {
+        if (empty($this->overlay_image_path)) {
+            return null;
+        }
+
+        if (str_starts_with($this->overlay_image_path, 'http://') || str_starts_with($this->overlay_image_path, 'https://')) {
+            return $this->overlay_image_path;
+        }
+
+        return route('admin.unit-locators.media', ['path' => ltrim($this->overlay_image_path, '/')]);
     }
 
     /**

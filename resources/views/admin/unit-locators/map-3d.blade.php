@@ -55,7 +55,7 @@
 
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div>
-                    <h3 class="text-sm font-bold text-slate-800">Thông số Mô hình 3D</h3>
+                    <h3 class="text-sm font-bold text-slate-800">Thông số Bản đồ Dự án</h3>
                     <p class="text-[11px] text-slate-400">Kéo thanh trượt để căn chỉnh trực tiếp trên bản đồ</p>
                 </div>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer">
@@ -64,8 +64,40 @@
                 </label>
             </div>
 
-            <!-- Upload GLB -->
+            <!-- Chọn loại dự án: 1 tòa nhà (3D) hoặc Quần thể (Ảnh từ trên cao) -->
             <div class="space-y-1.5">
+                <label class="block text-xs font-bold text-slate-700">Loại hiển thị trên bản đồ</label>
+                <input type="hidden" name="map_type" :value="form.map_type">
+                <div class="grid grid-cols-2 gap-2">
+                    <button
+                        type="button"
+                        @click="setMapType('3d_model')"
+                        :class="form.map_type === '3d_model' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                        class="px-2.5 py-2 rounded-xl border text-left transition"
+                    >
+                        <div class="flex items-center gap-1.5 text-xs font-bold">
+                            <i class="fa-solid fa-building"></i>
+                            <span>Tòa nhà 3D</span>
+                        </div>
+                        <p class="text-[10px] opacity-80 mt-0.5">File mô hình .glb/.gltf</p>
+                    </button>
+                    <button
+                        type="button"
+                        @click="setMapType('aerial_image')"
+                        :class="form.map_type === 'aerial_image' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                        class="px-2.5 py-2 rounded-xl border text-left transition"
+                    >
+                        <div class="flex items-center gap-1.5 text-xs font-bold">
+                            <i class="fa-solid fa-layer-group"></i>
+                            <span>Quần thể (Ảnh)</span>
+                        </div>
+                        <p class="text-[10px] opacity-80 mt-0.5">Ảnh chụp từ trên cao</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upload GLB (Chế độ 1 tòa nhà 3D) -->
+            <div x-show="form.map_type === '3d_model'" class="space-y-1.5">
                 <label class="block text-xs font-bold text-slate-700">File mô hình 3D (.glb / .gltf)</label>
                 <input
                     type="file"
@@ -87,6 +119,25 @@
                     </button>
                 </div>
                 <input type="hidden" name="use_sample_model" :value="useSample ? 1 : 0">
+            </div>
+
+            <!-- Upload Ảnh tổng thể từ trên cao (Chế độ Quần thể) -->
+            <div x-show="form.map_type === 'aerial_image'" x-cloak class="space-y-2">
+                <label class="block text-xs font-bold text-slate-700">Ảnh mặt bằng tổng thể (.jpg / .png / .webp)</label>
+                <input
+                    type="file"
+                    name="overlay_image_file"
+                    accept="image/jpeg,image/png,image/webp"
+                    @change="onOverlaySelected($event)"
+                    class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100"
+                >
+                @if($config->overlay_image_path)
+                    <p class="text-[11px] text-slate-500 truncate" title="{{ $config->overlay_image_path }}">
+                        Hiện tại: <strong class="text-slate-700">{{ $config->overlay_image_path }}</strong>
+                    </p>
+                @else
+                    <p class="text-[11px] text-amber-600">Chưa có ảnh tổng thể — hãy chọn ảnh chụp từ trên cao để ghép lên bản đồ.</p>
+                @endif
             </div>
 
             <!-- Coordinates -->
@@ -134,7 +185,7 @@
                     </div>
                 </div>
 
-                <div>
+                <div x-show="form.map_type === '3d_model'">
                     <div class="flex justify-between text-[11px]">
                         <label class="font-semibold text-slate-500">Độ cao (Altitude - mét)</label>
                         <span class="font-mono font-bold text-slate-700" x-text="form.altitude + 'm'"></span>
@@ -143,8 +194,8 @@
                 </div>
             </div>
 
-            <!-- Rotation & Scale -->
-            <div class="space-y-2.5 pt-1 border-t border-slate-100">
+            <!-- Rotation & Scale (3D Model) -->
+            <div x-show="form.map_type === '3d_model'" class="space-y-2.5 pt-1 border-t border-slate-100">
                 <span class="block text-xs font-bold text-slate-700">Xoay & Tỷ lệ mô hình</span>
 
                 <div>
@@ -152,7 +203,7 @@
                         <label class="font-semibold text-slate-500">Góc xoay Z (Khớp mặt đường)</label>
                         <span class="font-mono font-bold text-slate-700" x-text="form.rotation_z + '°'"></span>
                     </div>
-                    <input type="range" min="-180" max="180" step="1" name="rotation_z" x-model.number="form.rotation_z" @input="syncModelTransform()" class="w-full accent-indigo-600">
+                    <input type="range" min="-180" max="180" step="1" :name="form.map_type === '3d_model' ? 'rotation_z' : null" x-model.number="form.rotation_z" @input="syncModelTransform()" class="w-full accent-indigo-600">
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
@@ -173,20 +224,70 @@
                     </div>
                     <input type="range" min="0.1" max="5" step="0.05" name="scale" x-model.number="form.scale" @input="syncModelTransform()" class="w-full accent-emerald-600">
                 </div>
+            </div>
+
+            <!-- Căn chỉnh Ảnh tổng thể (Quần thể) -->
+            <div x-show="form.map_type === 'aerial_image'" x-cloak class="space-y-2.5 pt-1 border-t border-slate-100">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700">Kích thước & Căn chỉnh ảnh</span>
+                    <label class="inline-flex items-center gap-1 cursor-pointer text-[11px] text-slate-600">
+                        <input type="checkbox" x-model="lockAspect" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        <span>Khóa tỷ lệ</span>
+                    </label>
+                </div>
 
                 <div>
                     <div class="flex justify-between text-[11px]">
-                        <label class="font-semibold text-slate-500">Ẩn khối nhà xám OSM bán kính (m)</label>
-                        <span class="font-mono font-bold text-slate-700" x-text="form.exclude_osm_radius + 'm'"></span>
+                        <label class="font-semibold text-slate-500">Chiều rộng thực tế (mét)</label>
+                        <span class="font-mono font-bold text-slate-700" x-text="form.overlay_width_m + 'm'"></span>
                     </div>
-                    <input type="range" min="0" max="200" step="5" name="exclude_osm_radius" x-model.number="form.exclude_osm_radius" @input="updateBuildingFilter()" class="w-full accent-slate-600">
+                    <input type="range" min="50" max="5000" step="10" x-model.number="form.overlay_width_m" @input="onOverlayWidthChange()" class="w-full accent-emerald-600">
                 </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500">Rộng (m)</label>
+                        <input type="number" min="10" max="20000" step="any" name="overlay_width_m" x-model.number="form.overlay_width_m" @input="onOverlayWidthChange()" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500">Cao (m)</label>
+                        <input type="number" min="10" max="20000" step="any" name="overlay_height_m" x-model.number="form.overlay_height_m" @input="syncOverlayLayer()" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px]">
+                        <label class="font-semibold text-slate-500">Góc xoay ảnh (Khớp đường/sông)</label>
+                        <span class="font-mono font-bold text-slate-700" x-text="form.rotation_z + '°'"></span>
+                    </div>
+                    <input type="range" min="-180" max="180" step="0.5" :name="form.map_type === 'aerial_image' ? 'rotation_z' : null" x-model.number="form.rotation_z" @input="syncOverlayLayer()" class="w-full accent-indigo-600">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-[11px]">
+                        <label class="font-semibold text-slate-500">Độ mờ ảnh (để soi nền bản đồ)</label>
+                        <span class="font-mono font-bold text-slate-700" x-text="Math.round(form.overlay_opacity * 100) + '%'"></span>
+                    </div>
+                    <input type="range" min="0.1" max="1" step="0.05" name="overlay_opacity" x-model.number="form.overlay_opacity" @input="syncOverlayOpacity()" class="w-full accent-blue-600">
+                </div>
+            </div>
+
+            <!-- Ẩn khối nhà xám OSM -->
+            <div class="pt-1 border-t border-slate-100">
+                <div class="flex justify-between text-[11px]">
+                    <label class="font-semibold text-slate-500">Ẩn khối nhà xám OSM bán kính (m)</label>
+                    <span class="font-mono font-bold text-slate-700" x-text="form.exclude_osm_radius + 'm'"></span>
+                </div>
+                <input type="range" min="0" :max="form.map_type === 'aerial_image' ? 2000 : 200" step="10" name="exclude_osm_radius" x-model.number="form.exclude_osm_radius" @input="updateBuildingFilter()" class="w-full accent-slate-600">
             </div>
 
             <!-- Camera Defaults -->
             <div class="space-y-2 pt-1 border-t border-slate-100">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-700">Góc nhìn mặc định</span>
+                    <div>
+                        <span class="text-xs font-bold text-slate-700">Góc nhìn mặc định</span>
+                        <p class="text-[10px] text-slate-400">Tự động cập nhật khi bạn zoom/xoay bản đồ</p>
+                    </div>
                     <button type="button" @click="captureCamera()" class="text-[11px] font-bold text-blue-600 hover:text-blue-700">
                         <i class="fa-solid fa-camera mr-1"></i>Lấy góc đang xem
                     </button>
@@ -194,17 +295,91 @@
                 <div class="grid grid-cols-3 gap-2">
                     <div>
                         <label class="block text-[10px] font-semibold text-slate-500">Zoom</label>
-                        <input type="number" step="0.1" name="default_zoom" x-model.number="form.default_zoom" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
+                        <input type="number" step="any" min="1" max="22" name="default_zoom" x-model.number="form.default_zoom" @input="applyCameraFromInputs()" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
                     </div>
                     <div>
                         <label class="block text-[10px] font-semibold text-slate-500">Pitch (°)</label>
-                        <input type="number" step="1" name="default_pitch" x-model.number="form.default_pitch" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
+                        <input type="number" step="any" min="0" max="85" name="default_pitch" x-model.number="form.default_pitch" @input="applyCameraFromInputs()" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
                     </div>
                     <div>
                         <label class="block text-[10px] font-semibold text-slate-500">Bearing (°)</label>
-                        <input type="number" step="1" name="default_bearing" x-model.number="form.default_bearing" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
+                        <input type="number" step="any" min="-180" max="180" name="default_bearing" x-model.number="form.default_bearing" @input="applyCameraFromInputs()" class="mt-0.5 w-full rounded-lg border-slate-200 text-xs font-mono">
                     </div>
                 </div>
+            </div>
+
+            <!-- Vùng Phân khu tương tác (Hover sáng lên & Click mở Popup) -->
+            <div class="space-y-2 pt-2 border-t border-slate-100">
+                <input type="hidden" name="zones" :value="JSON.stringify(zones)">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-slate-700">Phân khu tương tác (<span x-text="zones.length"></span>)</span>
+                        <p class="text-[10px] text-slate-400">Vẽ vùng để khách di chuột sáng lên &amp; bấm xem popup</p>
+                    </div>
+                    <button
+                        type="button"
+                        x-show="!drawingZone"
+                        @click="startDrawingZone()"
+                        class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition inline-flex items-center gap-1"
+                    >
+                        <i class="fa-solid fa-draw-polygon"></i>
+                        <span>Vẽ phân khu</span>
+                    </button>
+                </div>
+
+                <!-- Thanh điều khiển khi đang vẽ -->
+                <div x-show="drawingZone" x-cloak class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                    <p class="text-[11px] text-amber-800 font-semibold">
+                        Click từng điểm bao quanh phân khu trên bản đồ (<span x-text="drawingPoints.length"></span> điểm).
+                    </p>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" @click="finishDrawingZone()" :disabled="drawingPoints.length < 3" :class="drawingPoints.length < 3 ? 'opacity-50 cursor-not-allowed' : ''" class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
+                            <i class="fa-solid fa-check mr-1"></i>Hoàn thành
+                        </button>
+                        <button type="button" @click="undoDrawingPoint()" :disabled="drawingPoints.length === 0" class="py-1.5 px-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-50">
+                            Hoàn tác
+                        </button>
+                        <button type="button" @click="cancelDrawingZone()" class="py-1.5 px-2 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold hover:bg-rose-100">
+                            Hủy
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Danh sách phân khu đã vẽ -->
+                <div x-show="zones.length > 0" x-cloak class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                    <template x-for="(z, idx) in zones" :key="z.id">
+                        <div
+                            @click="selectZone(idx)"
+                            :class="activeZoneIndex === idx ? 'bg-blue-50 border-blue-400' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'"
+                            class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border cursor-pointer transition"
+                        >
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-3 h-3 rounded-full shrink-0 border border-white shadow-xs" :style="'background:' + (z.color || '#f59e0b')"></span>
+                                <span class="text-xs font-bold text-slate-700 truncate" x-text="z.name || ('Phân khu ' + (idx + 1))"></span>
+                            </div>
+                            <button type="button" @click.stop="deleteZone(idx)" class="text-slate-400 hover:text-rose-600 p-1" title="Xóa phân khu">
+                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Form chỉnh sửa phân khu đang chọn -->
+                <template x-if="activeZoneIndex !== null && zones[activeZoneIndex]">
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <input type="text" x-model="zones[activeZoneIndex].name" @input="syncAdminZonesLayer()" placeholder="Tên phân khu (vd: PK Hưng Thịnh)" class="flex-1 rounded-lg border-slate-200 text-xs font-bold">
+                            <input type="color" x-model="zones[activeZoneIndex].color" @input="syncAdminZonesLayer()" class="w-8 h-8 rounded-lg border border-slate-200 cursor-pointer p-0.5 bg-white" title="Màu nổi bật">
+                        </div>
+                        <input type="text" x-model="zones[activeZoneIndex].subtitle" placeholder="Tiêu đề phụ (vd: Liền kề &amp; Shophouse)" class="w-full rounded-lg border-slate-200 text-xs">
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <input type="text" x-model="zones[activeZoneIndex].area" placeholder="Quy mô (12 ha)" class="rounded-lg border-slate-200 text-[11px]">
+                            <input type="text" x-model="zones[activeZoneIndex].units_count" placeholder="Số căn (240)" class="rounded-lg border-slate-200 text-[11px]">
+                            <input type="text" x-model="zones[activeZoneIndex].price_range" placeholder="Giá (Từ 6 tỷ)" class="rounded-lg border-slate-200 text-[11px]">
+                        </div>
+                        <textarea rows="2" x-model="zones[activeZoneIndex].description" placeholder="Mô tả chi tiết phân khu hiển thị trong Popup..." class="w-full rounded-lg border-slate-200 text-xs"></textarea>
+                    </div>
+                </template>
             </div>
 
             <button
@@ -269,10 +444,18 @@ function adminMap3dEditor() {
         tempToken: '',
         sampleModelUrl: @json($sampleModelUrl),
         currentModelUrl: @json($config->model_url ?: $sampleModelUrl),
+        currentOverlayUrl: @json($config->overlay_image_url),
+        overlayAspect: {{ ($config->overlay_width_m && $config->overlay_height_m) ? round((float)$config->overlay_height_m / (float)$config->overlay_width_m, 4) : 0.75 }},
+        lockAspect: true,
         useSample: false,
         pickMode: false,
         searchQuery: '',
+        zones: @json($config->zones ?? []),
+        activeZoneIndex: null,
+        drawingZone: false,
+        drawingPoints: [],
         form: {
+            map_type: @json($config->map_type ?? '3d_model'),
             longitude: {{ (float) $config->longitude }},
             latitude: {{ (float) $config->latitude }},
             altitude: {{ (float) $config->altitude }},
@@ -283,23 +466,25 @@ function adminMap3dEditor() {
             default_zoom: {{ (float) $config->default_zoom }},
             default_pitch: {{ (float) $config->default_pitch }},
             default_bearing: {{ (float) $config->default_bearing }},
+            overlay_width_m: {{ (float) ($config->overlay_width_m ?? 800) }},
+            overlay_height_m: {{ (float) ($config->overlay_height_m ?? 600) }},
+            overlay_opacity: {{ (float) ($config->overlay_opacity ?? 0.90) }},
             exclude_osm_radius: {{ (float) ($config->exclude_osm_bbox['radius_m'] ?? 45) }},
             is_active: {{ $config->is_active ? 'true' : 'false' }},
         },
         init() {
             if (!this.mapboxToken) {
                 const saved = localStorage.getItem('idc_mapbox_token_preview');
-                if (saved) this.mapboxToken = saved;
+                if (saved) {
+                    this.mapboxToken = saved;
+                    this.persistTokenToServer(saved);
+                }
             }
             if (this.mapboxToken) {
                 this.$nextTick(() => this.initMap());
             }
         },
-        async applyTempToken() {
-            const token = this.tempToken.trim();
-            if (!token) return;
-            this.mapboxToken = token;
-            localStorage.setItem('idc_mapbox_token_preview', token);
+        async persistTokenToServer(token) {
             try {
                 await fetch(@json(route('admin.settings.mapbox-token')), {
                     method: 'POST',
@@ -313,7 +498,19 @@ function adminMap3dEditor() {
             } catch (e) {
                 console.warn('Could not persist Mapbox token:', e);
             }
+        },
+        async applyTempToken() {
+            const token = this.tempToken.trim();
+            if (!token) return;
+            this.mapboxToken = token;
+            localStorage.setItem('idc_mapbox_token_preview', token);
+            await this.persistTokenToServer(token);
             this.$nextTick(() => this.initMap());
+        },
+        setMapType(type) {
+            this.form.map_type = type;
+            this.syncOverlayLayer();
+            if (engine.map) engine.map.triggerRepaint();
         },
         onFileSelected(event) {
             const file = event.target.files[0];
@@ -322,6 +519,105 @@ function adminMap3dEditor() {
             const blobUrl = URL.createObjectURL(file);
             this.currentModelUrl = blobUrl;
             this.reloadModel();
+        },
+        onOverlaySelected(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const blobUrl = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    this.overlayAspect = img.naturalHeight / img.naturalWidth;
+                    if (this.lockAspect) {
+                        this.form.overlay_height_m = Math.round(Number(this.form.overlay_width_m || 800) * this.overlayAspect);
+                    }
+                }
+                this.currentOverlayUrl = blobUrl;
+                this.syncOverlayLayer(true);
+            };
+            img.src = blobUrl;
+        },
+        onOverlayWidthChange() {
+            if (this.lockAspect && this.overlayAspect > 0) {
+                this.form.overlay_height_m = Math.round(Number(this.form.overlay_width_m || 800) * this.overlayAspect);
+            }
+            this.syncOverlayLayer();
+        },
+        computeOverlayCoords() {
+            const lng = Number(this.form.longitude) || 105.7885;
+            const lat = Number(this.form.latitude) || 20.9965;
+            const w = Math.max(10, Number(this.form.overlay_width_m) || 800);
+            const h = Math.max(10, Number(this.form.overlay_height_m) || Math.round(w * (this.overlayAspect || 0.75)));
+            const angleDeg = Number(this.form.rotation_z) || 0;
+
+            const metersPerDegLat = 111320;
+            const metersPerDegLng = 111320 * Math.max(Math.cos(lat * Math.PI / 180), 0.1);
+            const hw = w / 2;
+            const hh = h / 2;
+            const theta = -angleDeg * Math.PI / 180;
+            const cosT = Math.cos(theta);
+            const sinT = Math.sin(theta);
+
+            const corners = [
+                [-hw, hh],   // top-left
+                [hw, hh],    // top-right
+                [hw, -hh],   // bottom-right
+                [-hw, -hh],  // bottom-left
+            ];
+            return corners.map(([dx, dy]) => {
+                const rx = dx * cosT - dy * sinT;
+                const ry = dx * sinT + dy * cosT;
+                return [
+                    lng + rx / metersPerDegLng,
+                    lat + ry / metersPerDegLat,
+                ];
+            });
+        },
+        syncOverlayLayer(forceImageReload = false, fromStyleLoad = false) {
+            if (!engine.map) return;
+            if (!fromStyleLoad && !engine.map.isStyleLoaded()) {
+                engine.map.once('style.load', () => this.syncOverlayLayer(forceImageReload, true));
+                return;
+            }
+            const sourceId = 'masterplan-overlay';
+            const layerId = 'masterplan-overlay-layer';
+
+            if (this.form.map_type !== 'aerial_image' || !this.currentOverlayUrl) {
+                if (engine.map.getLayer(layerId)) engine.map.removeLayer(layerId);
+                if (engine.map.getSource(sourceId)) engine.map.removeSource(sourceId);
+                return;
+            }
+
+            const coords = this.computeOverlayCoords();
+            const existingSource = engine.map.getSource(sourceId);
+            if (existingSource) {
+                if (forceImageReload) {
+                    existingSource.updateImage({ url: this.currentOverlayUrl, coordinates: coords });
+                } else {
+                    existingSource.setCoordinates(coords);
+                }
+                this.syncOverlayOpacity();
+            } else {
+                engine.map.addSource(sourceId, {
+                    type: 'image',
+                    url: this.currentOverlayUrl,
+                    coordinates: coords
+                });
+                const beforeId = engine.map.getLayer('3d-buildings-gray') ? '3d-buildings-gray' : undefined;
+                engine.map.addLayer({
+                    id: layerId,
+                    type: 'raster',
+                    source: sourceId,
+                    paint: {
+                        'raster-opacity': Number(this.form.overlay_opacity) || 0.9,
+                        'raster-fade-duration': 0
+                    }
+                }, beforeId);
+            }
+        },
+        syncOverlayOpacity() {
+            if (!engine.map || !engine.map.getLayer('masterplan-overlay-layer')) return;
+            engine.map.setPaintProperty('masterplan-overlay-layer', 'raster-opacity', Number(this.form.overlay_opacity) || 0.9);
         },
         useSampleModel() {
             this.useSample = true;
@@ -358,6 +654,11 @@ function adminMap3dEditor() {
             });
 
             engine.map.on('click', (e) => {
+                if (this.drawingZone) {
+                    this.drawingPoints.push([Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))]);
+                    this.syncDrawingLayer();
+                    return;
+                }
                 if (!this.pickMode) return;
                 this.form.longitude = Number(e.lngLat.lng.toFixed(6));
                 this.form.latitude = Number(e.lngLat.lat.toFixed(6));
@@ -421,6 +722,7 @@ function adminMap3dEditor() {
                         self.loadModel();
                     },
                     render: function (gl, matrix) {
+                        if (self.form.map_type !== '3d_model') return;
                         if (!engine.renderer || !engine.scene || !engine.camera) return;
 
                         const lng = Number(self.form.longitude) || 105.7885;
@@ -452,6 +754,16 @@ function adminMap3dEditor() {
                 };
 
                 engine.map.addLayer(customLayer);
+                this.syncOverlayLayer(false, true);
+                this.syncAdminZonesLayer(true);
+            });
+
+            engine.map.on('moveend', () => {
+                if (this._syncingFromInput) {
+                    this._syncingFromInput = false;
+                    return;
+                }
+                this.captureCamera();
             });
         },
         buildExclusionFilter() {
@@ -493,6 +805,9 @@ function adminMap3dEditor() {
             if (engine.marker && !isNaN(lng) && !isNaN(lat)) {
                 engine.marker.setLngLat([lng, lat]);
             }
+            if (this.form.map_type === 'aerial_image') {
+                this.syncOverlayLayer();
+            }
             if (engine.map) {
                 engine.map.triggerRepaint();
             }
@@ -502,6 +817,141 @@ function adminMap3dEditor() {
             this.form.default_zoom = Number(engine.map.getZoom().toFixed(2));
             this.form.default_pitch = Math.round(engine.map.getPitch());
             this.form.default_bearing = Math.round(engine.map.getBearing());
+        },
+        applyCameraFromInputs() {
+            if (!engine.map) return;
+            const zoom = Number(this.form.default_zoom);
+            const pitch = Number(this.form.default_pitch);
+            const bearing = Number(this.form.default_bearing);
+            if (isNaN(zoom) || isNaN(pitch) || isNaN(bearing)) return;
+            this._syncingFromInput = true;
+            engine.map.easeTo({ zoom, pitch, bearing, duration: 250 });
+        },
+        startDrawingZone() {
+            this.pickMode = false;
+            this.drawingZone = true;
+            this.drawingPoints = [];
+            if (engine.map) engine.map.getCanvas().style.cursor = 'crosshair';
+            this.syncDrawingLayer();
+        },
+        undoDrawingPoint() {
+            this.drawingPoints.pop();
+            this.syncDrawingLayer();
+        },
+        cancelDrawingZone() {
+            this.drawingZone = false;
+            this.drawingPoints = [];
+            if (engine.map) engine.map.getCanvas().style.cursor = '';
+            this.syncDrawingLayer();
+        },
+        finishDrawingZone() {
+            if (this.drawingPoints.length < 3) return;
+            const palette = ['#f59e0b', '#3b82f6', '#10b981', '#ef4444', '#8b5cf6', '#ec4899'];
+            const nextColor = palette[this.zones.length % palette.length];
+            this.zones.push({
+                id: 'zone-' + Date.now(),
+                name: 'Phân khu ' + (this.zones.length + 1),
+                color: nextColor,
+                subtitle: '',
+                area: '',
+                units_count: '',
+                price_range: '',
+                description: '',
+                coordinates: [...this.drawingPoints],
+            });
+            this.activeZoneIndex = this.zones.length - 1;
+            this.cancelDrawingZone();
+            this.syncAdminZonesLayer();
+        },
+        selectZone(idx) {
+            this.activeZoneIndex = idx;
+            this.syncAdminZonesLayer();
+        },
+        deleteZone(idx) {
+            this.zones.splice(idx, 1);
+            if (this.activeZoneIndex === idx) this.activeZoneIndex = null;
+            else if (this.activeZoneIndex > idx) this.activeZoneIndex--;
+            this.syncAdminZonesLayer();
+        },
+        syncDrawingLayer() {
+            if (!engine.map || !engine.map.isStyleLoaded()) return;
+            const srcId = 'admin-zone-draw-source';
+            const features = [];
+            if (this.drawingPoints.length >= 2) {
+                const lineCoords = [...this.drawingPoints];
+                if (this.drawingPoints.length >= 3) lineCoords.push(this.drawingPoints[0]);
+                features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: lineCoords } });
+            }
+            this.drawingPoints.forEach(pt => {
+                features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: pt } });
+            });
+            const fc = { type: 'FeatureCollection', features };
+            if (engine.map.getSource(srcId)) {
+                engine.map.getSource(srcId).setData(fc);
+            } else {
+                engine.map.addSource(srcId, { type: 'geojson', data: fc });
+                engine.map.addLayer({
+                    id: 'admin-zone-draw-line',
+                    type: 'line',
+                    source: srcId,
+                    filter: ['==', '$type', 'LineString'],
+                    paint: { 'line-color': '#f59e0b', 'line-width': 2.5, 'line-dasharray': [2, 2] }
+                });
+                engine.map.addLayer({
+                    id: 'admin-zone-draw-pts',
+                    type: 'circle',
+                    source: srcId,
+                    filter: ['==', '$type', 'Point'],
+                    paint: { 'circle-radius': 5, 'circle-color': '#ffffff', 'circle-stroke-width': 2, 'circle-stroke-color': '#f59e0b' }
+                });
+            }
+        },
+        syncAdminZonesLayer(fromStyleLoad = false) {
+            if (!engine.map) return;
+            if (!fromStyleLoad && !engine.map.isStyleLoaded()) {
+                engine.map.once('style.load', () => this.syncAdminZonesLayer(true));
+                return;
+            }
+            const srcId = 'admin-zones-source';
+            const features = (this.zones || [])
+                .filter(z => Array.isArray(z.coordinates) && z.coordinates.length >= 3)
+                .map((z, idx) => {
+                    const ring = [...z.coordinates, z.coordinates[0]];
+                    return {
+                        type: 'Feature',
+                        id: idx,
+                        properties: {
+                            name: z.name || '',
+                            color: z.color || '#f59e0b',
+                            is_selected: this.activeZoneIndex === idx ? 1 : 0,
+                        },
+                        geometry: { type: 'Polygon', coordinates: [ring] }
+                    };
+                });
+            const fc = { type: 'FeatureCollection', features };
+            if (engine.map.getSource(srcId)) {
+                engine.map.getSource(srcId).setData(fc);
+            } else {
+                engine.map.addSource(srcId, { type: 'geojson', data: fc });
+                engine.map.addLayer({
+                    id: 'admin-zones-fill',
+                    type: 'fill',
+                    source: srcId,
+                    paint: {
+                        'fill-color': ['get', 'color'],
+                        'fill-opacity': ['case', ['==', ['get', 'is_selected'], 1], 0.35, 0.18]
+                    }
+                });
+                engine.map.addLayer({
+                    id: 'admin-zones-line',
+                    type: 'line',
+                    source: srcId,
+                    paint: {
+                        'line-color': ['case', ['==', ['get', 'is_selected'], 1], '#ffffff', ['get', 'color']],
+                        'line-width': ['case', ['==', ['get', 'is_selected'], 1], 3, 1.8]
+                    }
+                });
+            }
         },
         async searchLocation() {
             if (!this.searchQuery.trim() || !this.mapboxToken) return;
