@@ -115,6 +115,15 @@
 
             <!-- TAB 1: OVERLAY & CAMERA -->
             <div x-show="tab === 'overlay'" class="space-y-3">
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <label for="studio-overlay-image" class="block text-[11px] font-bold text-slate-800">Thay ảnh mặt bằng tổng thể</label>
+                    <input id="studio-overlay-image" type="file" name="overlay_image_file"
+                           accept=".jpg,.jpeg,.png,.webp" @change="previewOverlay($event)"
+                           aria-describedby="studio-overlay-help"
+                           class="block w-full text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-900 file:px-2.5 file:py-1.5 file:font-bold file:text-white">
+                    <p id="studio-overlay-help" class="text-[10px] text-slate-600">Chọn JPG, PNG hoặc WebP, rồi bấm Lưu cấu hình Studio 3D.</p>
+                    <p x-show="overlayUploadError" x-text="overlayUploadError" x-cloak role="alert" class="text-[11px] text-rose-700"></p>
+                </div>
                 <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
                     <div class="text-[11px] font-extrabold text-rose-900">Chọn vị trí đặt mặt bằng</div>
                     <div class="flex gap-1.5">
