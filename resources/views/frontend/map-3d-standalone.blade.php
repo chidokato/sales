@@ -217,14 +217,14 @@
         </div>
     </header>
 
-    <!-- 2-ROW FILTER BAR (.k-filter) -->
+    <!-- Bottom map filters -->
     <div
         x-show="!selectedItem && !tourActive"
         x-transition.opacity.duration.150ms
-        class="fixed top-[62px] left-3 right-16 z-10 flex flex-col gap-1.5 pointer-events-none"
+        class="fixed bottom-9 inset-x-3 z-10 grid grid-cols-1 items-end gap-2 pointer-events-none sm:grid-cols-2 sm:gap-4"
     >
-        <!-- Row 1: Zones & Blocks -->
-        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto" x-show="zonesList.length > 0 || blocksList.length > 0">
+        <!-- Phân khu và tòa -->
+        <div class="flex flex-wrap items-center gap-1.5 justify-self-start pointer-events-auto sm:col-start-1 sm:row-start-1" x-show="zonesList.length > 0 || blocksList.length > 0">
             <button
                 type="button"
                 @click="clearFilters()"
@@ -261,8 +261,8 @@
             </template>
         </div>
 
-        <!-- Row 2: Product Types & Status -->
-        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto" x-show="typesList.length > 0">
+        <!-- Loại sản phẩm và trạng thái -->
+        <div class="flex flex-wrap items-center justify-end gap-1.5 justify-self-end pointer-events-auto sm:col-start-2 sm:row-start-1" x-show="typesList.length > 0">
             <template x-for="t in typesList" :key="t.name">
                 <button
                     type="button"
