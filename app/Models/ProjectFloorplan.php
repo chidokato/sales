@@ -50,7 +50,7 @@ class ProjectFloorplan extends Model
         try {
             return route('admin.unit-locators.media', ['path' => $this->image]);
         } catch (\Exception $e) {
-            return asset('storage/' . $this->image);
+            return asset('media/' . $this->image);
         }
     }
 

@@ -156,7 +156,7 @@ class ProjectMapConfig extends Model
             return null;
         }
 
-        return storage_path('app/public/' . ltrim($this->folder_path, '/\\'));
+        return public_path('media/' . ltrim($this->folder_path, '/\\'));
     }
 
     /**

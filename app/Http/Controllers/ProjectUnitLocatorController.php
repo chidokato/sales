@@ -1926,7 +1926,7 @@ class ProjectUnitLocatorController extends Controller
             base_path('../indochinerealestate/public/uploads/' . $filename),
             base_path('../indochinerealestate_new/public/data/images/' . $filename),
             public_path('uploads/' . $filename),
-            storage_path('app/public/' . $filename),
+            public_path('media/' . $filename),
         ];
 
         foreach ($candidates as $path) {
@@ -1949,15 +1949,14 @@ class ProjectUnitLocatorController extends Controller
     }
 
     /**
-     * Phục vụ an toàn hình ảnh storage (Chỉ căn & Mặt bằng) cho mọi môi trường (localhost/subfolder/domain)
+     * Phục vụ ảnh và mô hình qua URL tương thích với dữ liệu đã lưu.
      */
     public function serveMedia($path)
     {
         $cleanPath = ltrim(str_replace(['../', '..\\'], '', $path), '/\\');
 
         $candidates = [
-            storage_path('app/public/' . $cleanPath),
-            public_path('storage/' . $cleanPath),
+            public_path('media/' . $cleanPath),
             public_path($cleanPath),
         ];
 

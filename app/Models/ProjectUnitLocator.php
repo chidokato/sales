@@ -81,7 +81,7 @@ class ProjectUnitLocator extends Model
         try {
             return route('admin.unit-locators.media', ['path' => $this->image]);
         } catch (\Exception $e) {
-            return asset('storage/' . $this->image);
+            return asset('media/' . $this->image);
         }
     }
 
@@ -101,7 +101,7 @@ class ProjectUnitLocator extends Model
         try {
             return route('admin.unit-locators.media', ['path' => $this->layout_3d_image]);
         } catch (\Exception $e) {
-            return asset('storage/' . $this->layout_3d_image);
+            return asset('media/' . $this->layout_3d_image);
         }
     }
 
@@ -118,7 +118,7 @@ class ProjectUnitLocator extends Model
             try {
                 return route('admin.unit-locators.media', ['path' => $this->floorplan_image]);
             } catch (\Exception $e) {
-                return asset('storage/' . $this->floorplan_image);
+                return asset('media/' . $this->floorplan_image);
             }
         }
 
@@ -161,7 +161,7 @@ class ProjectUnitLocator extends Model
         try {
             return route('admin.unit-locators.media', ['path' => $this->base_image]);
         } catch (\Exception $e) {
-            return asset('storage/' . $this->base_image);
+            return asset('media/' . $this->base_image);
         }
     }
 

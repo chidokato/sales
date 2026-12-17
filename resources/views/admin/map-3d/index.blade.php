@@ -131,7 +131,7 @@
                                 @if(!empty($item->folder_path))
                                 <div class="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
                                     <i class="fa-regular fa-folder-open text-amber-500 text-[11px]"></i>
-                                    <span class="truncate max-w-[240px]" title="{{ $item->full_folder_path }}">storage/app/public/{{ $item->folder_path }}</span>
+                                    <span class="truncate max-w-[240px]" title="{{ $item->full_folder_path }}">public/media/{{ $item->folder_path }}</span>
                                     <button
                                         type="button"
                                         onclick="navigator.clipboard?.writeText(@js($item->full_folder_path)); this.title='Đã copy!';"
