@@ -422,19 +422,7 @@
                         <!-- Nhóm nút chuyển subtab -->
                         <div class="flex items-center gap-1.5">
                             <!-- Nút 0: Vị trí (Bản đồ 3D) -->
-                            <a
-                                x-show="map3dUrls[currentProject.id]"
-                                x-cloak
-                                :href="map3dUrls[currentProject.id]"
-                                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs font-bold transition flex items-center gap-1.5"
-                            >
-                                <i class="fa-solid fa-location-dot text-[11px]"></i>
-                                <span>Vị trí</span>
-                                <span class="px-1.5 py-0.2 rounded-full bg-white/20 text-[9px] font-extrabold">3D</span>
-                            </a>
                             <button 
-                                x-show="!map3dUrls[currentProject.id]"
-                                x-cloak
                                 type="button" 
                                 @click="switchLocatorSubTab('location')" 
                                 :class="locatorSubTab === 'location' ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'"
@@ -527,7 +515,11 @@
 
                     <!-- TAB CON 0: VỊ TRÍ - BẢN ĐỒ 3D DỰ ÁN (MAPBOX GL JS + THREEBOX) -->
                     <div x-show="locatorSubTab === 'location'" class="flex-1 min-h-0 flex flex-col h-full overflow-hidden">
-                        <div class="relative flex-1 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-900 min-h-[420px]">
+                        <template x-if="map3dUrls[currentProject.id] && locatorSubTab === 'location' && activeMenu === 'locator'">
+                            <iframe :src="map3dUrls[currentProject.id]" title="Bản đồ 3D dự án" allowfullscreen
+                                    class="block flex-1 w-full min-h-0 rounded-2xl border border-slate-200/80 bg-slate-900"></iframe>
+                        </template>
+                        <div x-show="!map3dUrls[currentProject.id]" class="relative flex-1 w-full rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm bg-slate-900 min-h-[420px]">
                             <!-- Token Missing Notice -->
                             <template x-if="map3dReady && !map3dToken">
                                 <div class="absolute inset-0 z-30 bg-slate-900/90 flex items-center justify-center p-6 text-center">
@@ -2738,7 +2730,7 @@
 
                 async loadFrontendMap3d() {
                     const projectId = this.currentProject?.id;
-                    if (!projectId) return;
+                    if (!projectId || this.map3dUrls[projectId]) return;
 
                     this.map3dLoading = true;
                     try {

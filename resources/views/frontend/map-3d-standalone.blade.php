@@ -208,7 +208,8 @@
                 <span x-text="hotline"></span>
             </a>
             <a
-                href="{{ route('home', ['project_id' => $project->id, 'menu' => 'locator']) }}"
+                href="{{ route('home', ['project_id' => $project->id, 'menu' => 'locator', 'tab' => 'units']) }}"
+                target="_parent"
                 class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-slate-900/85 hover:bg-slate-900 text-white text-xs font-bold border border-white/15 shadow-xl transition"
             >
                 <i class="fa-solid fa-table-cells"></i>
