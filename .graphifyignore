@@ -1,0 +1,16 @@
+/.env*
+/.git/
+/.agents/
+/.codex/
+/.aws/
+/vendor/
+/node_modules/
+/storage/
+/bootstrap/cache/
+/public/storage
+/public/media/
+/public/maps3d_01/
+/public/js/xlsx.full.min.js
+*.sql
+*.pem
+*.key

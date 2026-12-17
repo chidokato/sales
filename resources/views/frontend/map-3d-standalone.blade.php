@@ -187,7 +187,7 @@
             </div>
         </div>
 
-        <!-- Right: Zalo, Hotline, Chỉ căn -->
+        {{-- Tạm ẩn Zalo, hotline và lối tắt Chỉ căn trên bản đồ.
         <div class="flex items-center gap-2 pointer-events-auto">
             <a
                 x-show="zaloUrl"
@@ -216,6 +216,7 @@
                 <span>Chỉ căn</span>
             </a>
         </div>
+        --}}
     </header>
 
     <!-- Bottom map filters -->
@@ -287,7 +288,7 @@
         </div>
     </div>
 
-    <!-- RIGHT FLOATING TOOLBAR (.k-ctrl) -->
+    {{-- Tạm ẩn thanh công cụ dọc của bản đồ.
     <div
         :class="selectedItem ? 'right-[395px] hidden md:flex' : 'right-3 flex'"
         class="fixed top-1/2 -translate-y-1/2 z-20 flex-col gap-1.5 transition-all duration-200"
@@ -333,6 +334,18 @@
             </button>
         </div>
     </div>
+
+    --}}
+
+    <template x-if="selectedReferenceSheet">
+        <figure class="hidden lg:flex fixed top-16 right-[394px] bottom-9 w-[350px] z-30 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+            <figcaption class="shrink-0 px-4 py-3 text-xs font-bold text-slate-800" x-text="selectedReferenceSheet.label"></figcaption>
+            <div class="min-h-0 flex-1 overflow-auto overscroll-contain">
+                <img :src="selectedReferenceSheet.url" :alt="selectedReferenceSheet.label" class="block h-auto w-full">
+            </div>
+            <p class="shrink-0 px-4 py-2 text-[11px] text-slate-600">Diện tích, giá và ưu đãi trên ảnh có thể khác thông tin của lô đang xem.</p>
+        </figure>
+    </template>
 
     <!-- RIGHT DETAIL PANEL (#kp) -->
     <aside
@@ -403,10 +416,17 @@
                     </div>
 
                     <!-- Gallery -->
-                    <div x-show="selectedGallery.length > 0" class="space-y-2">
+                    <template x-if="selectedReferenceSheet">
+                        <figure class="space-y-1.5 lg:hidden">
+                            <figcaption class="text-xs font-bold text-slate-800" x-text="selectedReferenceSheet.label"></figcaption>
+                            <img :src="selectedReferenceSheet.url" :alt="selectedReferenceSheet.label" loading="lazy" class="block h-auto w-full rounded-xl border border-slate-200">
+                            <p class="text-[11px] text-slate-600">Tài liệu tham khảo cho tuyến Thời Đại 4. Diện tích, giá và ưu đãi trên ảnh có thể khác thông tin của lô đang xem.</p>
+                        </figure>
+                    </template>
+                    <div x-show="selectedItem?.gallery?.length > 0" class="space-y-2">
                         <div class="text-xs font-extrabold text-slate-800">Hình ảnh & Mặt bằng</div>
                         <div class="grid grid-cols-3 gap-2">
-                            <template x-for="(img, idx) in selectedGallery" :key="idx">
+                            <template x-for="(img, idx) in (selectedItem?.gallery || [])" :key="idx">
                                 <button
                                     type="button"
                                     @click="openLightbox(idx)"
@@ -515,7 +535,7 @@
             <button type="button" x-show="selectedGallery.length > 1" @click="lightboxIndex = (lightboxIndex - 1 + selectedGallery.length) % selectedGallery.length" class="absolute left-2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center">
                 <i class="fa-solid fa-chevron-left"></i>
             </button>
-            <img :src="selectedGallery[lightboxIndex]?.url" alt="Preview" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain">
+            <img :src="lightboxOpen ? selectedGallery[lightboxIndex]?.url : null" :alt="selectedGallery[lightboxIndex]?.label || 'Hình ảnh'" class="max-h-[78vh] max-w-full rounded-2xl shadow-2xl object-contain">
             <button type="button" x-show="selectedGallery.length > 1" @click="lightboxIndex = (lightboxIndex + 1) % selectedGallery.length" class="absolute right-2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center">
                 <i class="fa-solid fa-chevron-right"></i>
             </button>
@@ -702,11 +722,18 @@
                         return true;
                     });
                 },
+                get selectedReferenceSheet() {
+                    if (Number(this.config.id) !== 3 || !this.selectedItem?.is_lot || this.selectedItem.code !== 'TD4-09') return null;
+                    return {
+                        url: `${assetRoot}/maps3d_01/chican/1797495054767_2226780221640438979_g9154532639927138607_34a4e7198621e5bd70cb26af2f2733e5.jpg`,
+                        label: 'Thời Đại 4 · Tài liệu tham khảo theo tuyến',
+                    };
+                },
                 get selectedGallery() {
                     return this.selectedItem?.gallery || [];
                 },
                 get selectedHeroImage() {
-                    return this.selectedGallery[0]?.url || null;
+                    return this.selectedItem?.gallery?.[0]?.url || null;
                 },
 
                 init() {
@@ -1180,18 +1207,42 @@
                 },
 
                 focusZone(z) {
-                    this.activeZoneId = this.activeZoneId === z.id ? null : z.id;
+                    const switchingZone = this.activeZoneId != null && this.activeZoneId !== z.id;
+                    this.activeZoneId = z.id;
                     this.activeBlock = null;
                     this.refreshThreeColors();
-                    const c = this.getPolygonCenter(z.coordinates);
-                    if (this.map && c) {
-                        this.map.flyTo({
-                            center: c,
-                            zoom: Math.min(17.5, Number(this.config.default_zoom || 15) + 1.4),
-                            pitch: 58,
-                            duration: 1000,
-                        });
+                    if (!this.map || !Array.isArray(z.coordinates)) return;
+
+                    const points = z.coordinates
+                        .filter(point => Array.isArray(point) && point.length >= 2 && point[0] != null && point[1] != null)
+                        .map(([lng, lat]) => [Number(lng), Number(lat)])
+                        .filter(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lat) <= 90);
+                    if (points.length < 2) return;
+
+                    this.stopAutoRotate();
+                    const bounds = points.reduce((box, point) => box.extend(point), new maplibregl.LngLatBounds());
+                    const easing = t => t * t * (3 - 2 * t);
+                    if (switchingZone) {
+                        this.map.easeTo({ center: bounds.getCenter(), duration: 1600, essential: true, easing });
+                        return;
                     }
+                    const { clientWidth, clientHeight } = this.map.getContainer();
+                    const horizontal = Math.min(115, Math.round(clientWidth * 0.12));
+                    const vertical = Math.min(105, Math.round(clientHeight * 0.17));
+                    const camera = this.map.cameraForBounds(bounds, {
+                        bearing: this.map.getBearing(),
+                        padding: { top: vertical, bottom: vertical, left: horizontal, right: horizontal },
+                        maxZoom: 18.5,
+                    });
+                    if (!camera) return;
+
+                    this.map.easeTo({
+                        ...camera,
+                        pitch: 58,
+                        duration: 1100,
+                        essential: true,
+                        easing,
+                    });
                 },
 
                 focusBlock(blockName) {
