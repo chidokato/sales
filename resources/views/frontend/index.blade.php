@@ -422,7 +422,19 @@
                         <!-- Nhóm nút chuyển subtab -->
                         <div class="flex items-center gap-1.5">
                             <!-- Nút 0: Vị trí (Bản đồ 3D) -->
+                            <a
+                                x-show="map3dUrls[currentProject.id]"
+                                x-cloak
+                                :href="map3dUrls[currentProject.id]"
+                                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm text-xs font-bold transition flex items-center gap-1.5"
+                            >
+                                <i class="fa-solid fa-location-dot text-[11px]"></i>
+                                <span>Vị trí</span>
+                                <span class="px-1.5 py-0.2 rounded-full bg-white/20 text-[9px] font-extrabold">3D</span>
+                            </a>
                             <button 
+                                x-show="!map3dUrls[currentProject.id]"
+                                x-cloak
                                 type="button" 
                                 @click="switchLocatorSubTab('location')" 
                                 :class="locatorSubTab === 'location' ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/25' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'"
@@ -2447,6 +2459,7 @@
                 isDownloadingPoster: false,
                 map3dReady: false,
                 map3dLoading: false,
+                map3dUrls: @json($map3dUrls),
                 map3dToken: @json(\App\Models\ProjectMapConfig::getMapboxToken()),
                 map3dAvailableCount: 0,
                 map3dConfig: null,

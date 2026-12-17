@@ -65,8 +65,16 @@ class FrontendController extends Controller
             ->map(fn ($id) => (int) $id)
             ->toArray();
 
-        $map3dProjectIds = ProjectMapConfig::where('is_active', true)
-            ->pluck('project_id')
+        $map3dUrls = ProjectMapConfig::where('is_active', true)
+            ->whereNotNull('project_id')
+            ->orderByDesc('id')
+            ->get(['id', 'project_id'])
+            ->unique('project_id')
+            ->mapWithKeys(fn ($config) => [$config->project_id => route('frontend.map3d.standalone', [
+                'identifier' => $config->project_id,
+                'map_id' => $config->id,
+            ])]);
+        $map3dProjectIds = $map3dUrls->keys()
             ->map(fn ($id) => (int) $id)
             ->toArray();
 
@@ -344,6 +352,7 @@ class FrontendController extends Controller
             'totalProjectsCount',
             'activeProject',
             'activeProjectId',
+            'map3dUrls',
             'units',
             'unitStats',
             'blocks',
