@@ -307,14 +307,6 @@
             >
                 <i class="fa-solid fa-rotate" :class="autoRotating ? 'fa-spin' : ''"></i>
             </button>
-            <button
-                type="button"
-                @click="toggle2D3D()"
-                :class="!is3D ? 'bg-slate-900 text-white' : 'hover:bg-slate-100 text-slate-800'"
-                class="w-9 h-9 rounded-xl flex items-center justify-center text-[11px] font-extrabold transition"
-                x-text="is3D ? '2D' : '3D'"
-                title="Chuyển 2D / 3D"
-            ></button>
             <button type="button" @click="resetCamera()" class="w-9 h-9 rounded-xl hover:bg-slate-100 text-slate-700 flex items-center justify-center text-sm transition" title="Về toàn cảnh">
                 <i class="fa-solid fa-house"></i>
             </button>
@@ -339,29 +331,6 @@
                 <i class="fa-solid fa-expand"></i>
             </button>
         </div>
-    </div>
-
-    <!-- BOTTOM-LEFT QUICK MODE SWITCHER (3D / 2D MASTERPLAN) -->
-    <div
-        x-show="(config.plan_2d_image_url || hasPlan2dTiles) && !tourActive"
-        class="fixed bottom-9 left-3 z-20 inline-flex items-center bg-white/95 backdrop-blur-md p-1 rounded-2xl shadow-xl border border-slate-200/80 gap-1"
-    >
-        <button
-            type="button"
-            @click="if(!is3D) toggle2D3D()"
-            :class="is3D ? 'bg-slate-900 text-white shadow' : 'text-slate-700 hover:bg-slate-100'"
-            class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition"
-        >
-            Phối cảnh 3D
-        </button>
-        <button
-            type="button"
-            @click="if(is3D) toggle2D3D()"
-            :class="!is3D ? 'bg-rose-600 text-white shadow' : 'text-slate-700 hover:bg-slate-100'"
-            class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition"
-        >
-            Mặt bằng 2D chi tiết
-        </button>
     </div>
 
     <!-- RIGHT DETAIL PANEL (#kp) -->
@@ -658,12 +627,10 @@
                 config: {
                     ...rawConfig,
                     overlay_image_url: @json($config->overlay_image_url),
-                    plan_2d_image_url: @json($config->plan_2d_image_url),
                 },
                 project: rawProject,
                 lots3d: normalizedLots,
                 allItems,
-                hasPlan2dTiles: Boolean(ui.plan_2d_tiles && (ui.plan_2d_tiles.path || ui.plan_2d_tiles.base_url)),
 
                 brandName: ui.brand_name || rawProject?.name || 'Bản đồ 3D Dự án',
                 subtitleText: ui.subtitle || (`Bản đồ 3D · ${allItems.length} sản phẩm`),
@@ -675,7 +642,6 @@
                 zonesList: Array.isArray(rawConfig?.zones) ? rawConfig.zones : [],
 
                 map: null,
-                is3D: true,
                 colorByType: false,
                 autoRotating: false,
                 rotateRaf: null,
@@ -870,44 +836,6 @@
                     });
                 },
 
-                setPlan2dTilesVisible(show) {
-                    const tilesCfg = ui.plan_2d_tiles;
-                    if (!this.map || !tilesCfg || (!tilesCfg.path && !tilesCfg.base_url)) return;
-                    const tileBase = tilesCfg.path
-                        ? `${assetRoot}/${String(tilesCfg.path).replace(/^\/+/, '')}`
-                        : String(tilesCfg.base_url).replace(/\/$/, '');
-                    const rows = Number(tilesCfg.rows || 4);
-                    const cols = Number(tilesCfg.cols || 4);
-                    const widthM = Number(this.config.overlay_width_m || 800);
-                    const heightM = Number(this.config.overlay_height_m || (widthM * 0.75));
-                    const lng = Number(this.config.longitude);
-                    const lat = Number(this.config.latitude);
-                    const rot = Number(this.config.rotation_z || 0);
-                    const beforeId = this.map.getLayer('kp-zones-fill') ? 'kp-zones-fill' : undefined;
-
-                    for (let r = 0; r < rows; r++) {
-                        for (let c = 0; c < cols; c++) {
-                            const id = `kp-2d-tile-${r}-${c}`;
-                            if (show) {
-                                if (!this.map.getSource(id)) {
-                                    const url = `${tileBase}/tile_${r}_${c}.webp`;
-                                    const coords = this.computeImageCorners(lng, lat, widthM, heightM, rot, c / cols, (c + 1) / cols, r / rows, (r + 1) / rows);
-                                    this.map.addSource(id, { type: 'image', url, coordinates: coords });
-                                    this.map.addLayer({
-                                        id,
-                                        type: 'raster',
-                                        source: id,
-                                        paint: { 'raster-opacity': 0.98, 'raster-fade-duration': 100 },
-                                    }, beforeId);
-                                } else {
-                                    this.map.setLayoutProperty(id, 'visibility', 'visible');
-                                }
-                            } else if (this.map.getLayer(id)) {
-                                this.map.setLayoutProperty(id, 'visibility', 'none');
-                            }
-                        }
-                    }
-                },
 
                 addThreeLotsLayer() {
                     if (this.lots3d.length === 0 || !this.map || this.map.getLayer('kp-three-lots')) return;
@@ -940,7 +868,7 @@
                             threeState.renderer.autoClear = false;
                         },
                         render: (gl, matrix) => {
-                            if (!this.is3D || !threeState.renderer || !threeState.scene || !threeState.camera) return;
+                            if (!threeState.renderer || !threeState.scene || !threeState.camera) return;
                             const m = new THREE.Matrix4().fromArray(matrix);
                             const l = new THREE.Matrix4()
                                 .makeTranslation(originMerc.x, originMerc.y, originMerc.z)
@@ -1096,10 +1024,7 @@
                         paint: { 'line-color': '#dc2626', 'line-width': 3.2, 'line-opacity': 0.98 },
                     });
                     this.map.on('click', (e) => {
-                        let found = null;
-                        if (this.is3D) {
-                            found = this.pickThreeLotAtPoint(e.point);
-                        }
+                        let found = this.pickThreeLotAtPoint(e.point);
                         if (!found && this.map.getLayer('kp-lots-hit-fill')) {
                             const feats = this.map.queryRenderedFeatures(e.point, { layers: ['kp-lots-hit-fill'] });
                             const uid = feats?.[0]?.properties?.uid;
@@ -1243,7 +1168,7 @@
                     this.map.flyTo({
                         center: target,
                         zoom: Math.max(16.8, Number(this.config.default_zoom || 15) + 1.5),
-                        pitch: this.is3D ? 58 : 0,
+                        pitch: 58,
                         duration: 1000,
                     });
                 },
@@ -1262,7 +1187,7 @@
                         this.map.flyTo({
                             center: c,
                             zoom: Math.min(17.5, Number(this.config.default_zoom || 15) + 1.4),
-                            pitch: this.is3D ? 58 : 0,
+                            pitch: 58,
                             duration: 1000,
                         });
                     }
@@ -1276,7 +1201,7 @@
                         this.map.flyTo({
                             center: [Number(bc.lng), Number(bc.lat)],
                             zoom: Math.max(16.2, Number(this.config.default_zoom || 15) + 1),
-                            pitch: this.is3D ? 58 : 0,
+                            pitch: 58,
                             duration: 1000,
                         });
                     }
@@ -1298,26 +1223,12 @@
                     this.map?.flyTo({
                         center: [Number(this.config.longitude || 105.7885), Number(this.config.latitude || 20.9965)],
                         zoom: Number(this.config.default_zoom || 15.0),
-                        pitch: this.is3D ? Number(this.config.default_pitch || 55) : 0,
+                        pitch: Number(this.config.default_pitch || 55),
                         bearing: Number(this.config.default_bearing || -20),
                         duration: 1000,
                     });
                 },
 
-                toggle2D3D() {
-                    this.is3D = !this.is3D;
-                    if (!this.map) return;
-                    this.map.easeTo({ pitch: this.is3D ? Number(this.config.default_pitch || 55) : 0, duration: 600 });
-                    const targetImg = !this.is3D && this.config.plan_2d_image_url
-                        ? this.config.plan_2d_image_url
-                        : this.config.overlay_image_url;
-                    if (targetImg) this.addOverlayImage(targetImg);
-                    this.setPlan2dTilesVisible(!this.is3D);
-                    this.markers.forEach(m => {
-                        m.getElement().style.display = this.is3D ? '' : 'none';
-                    });
-                    this.map.triggerRepaint();
-                },
 
                 toggleRoofColorMode() {
                     this.colorByType = !this.colorByType;
