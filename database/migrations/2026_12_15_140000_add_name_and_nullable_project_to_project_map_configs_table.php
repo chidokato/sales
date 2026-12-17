@@ -1,0 +1,34 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::table('project_map_configs', function (Blueprint $table) {
+            $table->string('name')->nullable()->after('id');
+            $table->dropUnique(['project_id']);
+            $table->unsignedBigInteger('project_id')->nullable()->change();
+            $table->index('project_id');
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('project_map_configs', function (Blueprint $table) {
+            $table->dropIndex(['project_id']);
+            $table->dropColumn('name');
+            $table->unsignedBigInteger('project_id')->nullable(false)->change();
+            $table->unique('project_id');
+        });
+    }
+};

@@ -2794,6 +2794,86 @@
                         });
                     };
 
+                    const clearBuildingGroup = () => {
+                        if (!engine.buildingGroup) return;
+                        while (engine.buildingGroup.children.length > 0) {
+                            const obj = engine.buildingGroup.children[0];
+                            engine.buildingGroup.remove(obj);
+                            if (obj.geometry) obj.geometry.dispose();
+                            if (obj.material) {
+                                if (obj.material.map) obj.material.map.dispose();
+                                obj.material.dispose();
+                            }
+                        }
+                    };
+
+                    const loadAerialTilesIntoScene = () => {
+                        const currentCfg = this.map3dConfig;
+                        if (!engine.buildingGroup || !engine.renderer) return;
+                        if (currentCfg?.map_type !== 'aerial_image' || !currentCfg?.overlay_image_url) return;
+
+                        const imgUrl = currentCfg.overlay_image_url;
+                        const wMeters = Math.max(10, Number(currentCfg.overlay_width_m) || 800);
+                        const hMeters = Math.max(10, Number(currentCfg.overlay_height_m) || Math.round(wMeters * 0.75));
+                        const opacity = Number(currentCfg.overlay_opacity) || 0.9;
+                        const maxAniso = engine.renderer.capabilities ? engine.renderer.capabilities.getMaxAnisotropy() : 16;
+                        const maxTex = engine.renderer.capabilities ? Math.min(2048, engine.renderer.capabilities.maxTextureSize || 2048) : 2048;
+
+                        const img = new Image();
+                        img.crossOrigin = 'anonymous';
+                        img.onload = () => {
+                            if (this.map3dConfig?.overlay_image_url !== imgUrl) return;
+                            clearBuildingGroup();
+
+                            const imgW = img.naturalWidth;
+                            const imgH = img.naturalHeight;
+                            const cols = Math.max(1, Math.ceil(imgW / maxTex));
+                            const rows = Math.max(1, Math.ceil(imgH / maxTex));
+
+                            for (let r = 0; r < rows; r++) {
+                                const sy = Math.floor((r * imgH) / rows);
+                                const sh = Math.floor(((r + 1) * imgH) / rows) - sy;
+                                for (let c = 0; c < cols; c++) {
+                                    const sx = Math.floor((c * imgW) / cols);
+                                    const sw = Math.floor(((c + 1) * imgW) / cols) - sx;
+
+                                    const tileCanvas = document.createElement('canvas');
+                                    tileCanvas.width = sw;
+                                    tileCanvas.height = sh;
+                                    const ctx = tileCanvas.getContext('2d');
+                                    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+                                    const tex = new THREE.CanvasTexture(tileCanvas);
+                                    tex.flipY = false;
+                                    tex.anisotropy = maxAniso;
+                                    tex.minFilter = THREE.LinearMipmapLinearFilter;
+                                    tex.magFilter = THREE.LinearFilter;
+                                    tex.generateMipmaps = true;
+                                    tex.encoding = THREE.sRGBEncoding;
+                                    tex.needsUpdate = true;
+
+                                    const tileW_m = (sw / imgW) * wMeters;
+                                    const tileH_m = (sh / imgH) * hMeters;
+                                    const geom = new THREE.PlaneGeometry(tileW_m, tileH_m);
+                                    const mat = new THREE.MeshBasicMaterial({
+                                        map: tex,
+                                        transparent: true,
+                                        opacity: opacity,
+                                        side: THREE.DoubleSide,
+                                        depthWrite: false,
+                                    });
+                                    const mesh = new THREE.Mesh(geom, mat);
+                                    const cx = -wMeters / 2 + ((sx + sw / 2) / imgW) * wMeters;
+                                    const cy = -hMeters / 2 + ((sy + sh / 2) / imgH) * hMeters;
+                                    mesh.position.set(cx, cy, 0.2);
+                                    engine.buildingGroup.add(mesh);
+                                }
+                            }
+                            if (engine.map) engine.map.triggerRepaint();
+                        };
+                        img.src = imgUrl;
+                    };
+
                     const syncFrontendOverlay = (fromStyleLoad = false) => {
                         const currentCfg = this.map3dConfig;
                         if (!engine.map) return;
@@ -2803,38 +2883,8 @@
                         }
                         const sourceId = 'masterplan-overlay';
                         const layerId = 'masterplan-overlay-layer';
-
-                        if (!currentCfg || currentCfg.map_type !== 'aerial_image' || !currentCfg.overlay_image_url) {
-                            if (engine.map.getLayer(layerId)) engine.map.removeLayer(layerId);
-                            if (engine.map.getSource(sourceId)) engine.map.removeSource(sourceId);
-                            return;
-                        }
-
-                        const coords = computeOverlayCoords(currentCfg);
-                        const opacity = Number(currentCfg.overlay_opacity) || 0.9;
-                        const existingSource = engine.map.getSource(sourceId);
-                        if (existingSource) {
-                            existingSource.updateImage({ url: currentCfg.overlay_image_url, coordinates: coords });
-                            if (engine.map.getLayer(layerId)) {
-                                engine.map.setPaintProperty(layerId, 'raster-opacity', opacity);
-                            }
-                        } else {
-                            engine.map.addSource(sourceId, {
-                                type: 'image',
-                                url: currentCfg.overlay_image_url,
-                                coordinates: coords
-                            });
-                            const beforeId = engine.map.getLayer('3d-buildings-gray') ? '3d-buildings-gray' : undefined;
-                            engine.map.addLayer({
-                                id: layerId,
-                                type: 'raster',
-                                source: sourceId,
-                                paint: {
-                                    'raster-opacity': opacity,
-                                    'raster-fade-duration': 0
-                                }
-                            }, beforeId);
-                        }
+                        if (engine.map.getLayer(layerId)) engine.map.removeLayer(layerId);
+                        if (engine.map.getSource(sourceId)) engine.map.removeSource(sourceId);
                     };
 
                     const syncFrontendZones = (fromStyleLoad = false) => {
@@ -2961,10 +3011,7 @@
                         const currentCfg = this.map3dConfig;
                         if (!engine.buildingGroup) return;
                         if (currentCfg?.map_type === 'aerial_image') {
-                            while (engine.buildingGroup.children.length > 0) {
-                                engine.buildingGroup.remove(engine.buildingGroup.children[0]);
-                            }
-                            if (engine.map) engine.map.triggerRepaint();
+                            loadAerialTilesIntoScene();
                             return;
                         }
                         if (!currentCfg?.model_url) return;
@@ -2977,9 +3024,7 @@
                                         child.material.side = THREE.DoubleSide;
                                     }
                                 });
-                                while (engine.buildingGroup.children.length > 0) {
-                                    engine.buildingGroup.remove(engine.buildingGroup.children[0]);
-                                }
+                                clearBuildingGroup();
                                 engine.buildingGroup.add(gltf.scene);
                                 if (engine.map) engine.map.triggerRepaint();
                             },
@@ -3086,19 +3131,23 @@
                             render: function (gl, matrix) {
                                 const currentCfg = self.map3dConfig;
                                 if (!engine.renderer || !engine.scene || !engine.camera || !currentCfg) return;
-                                if (currentCfg.map_type === 'aerial_image') return;
 
                                 const mercator = mapboxgl.MercatorCoordinate.fromLngLat(
                                     [Number(currentCfg.longitude), Number(currentCfg.latitude)],
-                                    Number(currentCfg.altitude) || 0
+                                    currentCfg.map_type === 'aerial_image' ? 0 : (Number(currentCfg.altitude) || 0)
                                 );
                                 const baseScale = mercator.meterInMercatorCoordinateUnits();
-                                const s = baseScale * (Number(currentCfg.scale) || 1);
+                                const s = currentCfg.map_type === 'aerial_image'
+                                    ? baseScale
+                                    : baseScale * (Number(currentCfg.scale) || 1);
 
                                 const rad = Math.PI / 180;
-                                const rotX = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), (Number(currentCfg.rotation_x) || 0) * rad);
-                                const rotY = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), (Number(currentCfg.rotation_y) || 0) * rad);
-                                const rotZ = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 0, 1), (Number(currentCfg.rotation_z) || 0) * rad);
+                                const rxDeg = currentCfg.map_type === 'aerial_image' ? 0 : (Number(currentCfg.rotation_x) || 0);
+                                const ryDeg = currentCfg.map_type === 'aerial_image' ? 0 : (Number(currentCfg.rotation_y) || 0);
+                                const rzDeg = Number(currentCfg.rotation_z) || 0;
+                                const rotX = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(1, 0, 0), rxDeg * rad);
+                                const rotY = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 1, 0), ryDeg * rad);
+                                const rotZ = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(0, 0, 1), rzDeg * rad);
 
                                 const m = new THREE.Matrix4().fromArray(matrix);
                                 const l = new THREE.Matrix4()

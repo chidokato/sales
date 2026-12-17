@@ -5,12 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ProjectMapConfig extends Model
 {
     use HasFactory;
 
     protected $fillable = [
+        'name',
+        'folder_path',
         'project_id',
         'map_type',
         'longitude',
@@ -25,11 +28,13 @@ class ProjectMapConfig extends Model
         'default_bearing',
         'model_3d_path',
         'overlay_image_path',
+        'plan_2d_image_path',
         'overlay_width_m',
         'overlay_height_m',
         'overlay_opacity',
         'exclude_osm_bbox',
         'zones',
+        'ui_settings',
         'is_active',
     ];
 
@@ -50,6 +55,7 @@ class ProjectMapConfig extends Model
         'overlay_opacity' => 'float',
         'exclude_osm_bbox' => 'array',
         'zones' => 'array',
+        'ui_settings' => 'array',
         'is_active' => 'boolean',
     ];
 
@@ -83,6 +89,74 @@ class ProjectMapConfig extends Model
         }
 
         return route('admin.unit-locators.media', ['path' => ltrim($this->overlay_image_path, '/')]);
+    }
+
+    /**
+     * Trả về URL công khai để tải ảnh mặt bằng 2D (tùy chọn khi chuyển chế độ 2D).
+     */
+    public function getPlan2dImageUrlAttribute(): ?string
+    {
+        if (empty($this->plan_2d_image_path)) {
+            return null;
+        }
+
+        if (str_starts_with($this->plan_2d_image_path, 'http://') || str_starts_with($this->plan_2d_image_path, 'https://')) {
+            return $this->plan_2d_image_path;
+        }
+
+        if (str_starts_with($this->plan_2d_image_path, 'maps3d_') || file_exists(public_path($this->plan_2d_image_path))) {
+            return asset(ltrim($this->plan_2d_image_path, '/'));
+        }
+
+        return route('admin.unit-locators.media', ['path' => ltrim($this->plan_2d_image_path, '/')]);
+    }
+
+    /**
+     * Sinh tên thư mục chuẩn cho Bản đồ 3D: map-3d/{id}-{slug}.
+     */
+    public function buildFolderPath(): string
+    {
+        $slug = Str::slug((string) ($this->name ?: ('ban-do-3d-' . $this->id)));
+        if ($slug === '') {
+            $slug = 'map-' . $this->id;
+        }
+
+        return 'map-3d/' . $this->id . '-' . $slug;
+    }
+
+    /**
+     * Đảm bảo bản đồ có folder_path trong DB và thư mục vật lý đã được tạo trên disk public.
+     */
+    public function ensureFolderExists(): string
+    {
+        if (!$this->exists || !$this->id) {
+            return '';
+        }
+
+        $folderPath = trim((string) $this->folder_path, '/\\');
+        if ($folderPath === '') {
+            $folderPath = $this->buildFolderPath();
+            $this->folder_path = $folderPath;
+            $this->saveQuietly();
+        }
+
+        if (!Storage::disk('public')->exists($folderPath)) {
+            Storage::disk('public')->makeDirectory($folderPath);
+        }
+
+        return $folderPath;
+    }
+
+    /**
+     * Đường dẫn đầy đủ trên hệ thống tệp tới thư mục của Bản đồ 3D.
+     */
+    public function getFullFolderPathAttribute(): ?string
+    {
+        if (empty($this->folder_path)) {
+            return null;
+        }
+
+        return storage_path('app/public/' . ltrim($this->folder_path, '/\\'));
     }
 
     /**

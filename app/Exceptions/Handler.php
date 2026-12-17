@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -34,6 +35,18 @@ class Handler extends ExceptionHandler
      */
     public function register()
     {
+        $this->renderable(function (PostTooLargeException $exception, $request) {
+            $message = 'Tổng dung lượng gửi lên vượt giới hạn 160 MB của máy chủ. Vui lòng giảm dung lượng ảnh hoặc gửi ít tệp hơn rồi thử lại.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 413);
+            }
+
+            return redirect()->back()->withErrors([
+                'overlay_image_file' => $message,
+            ]);
+        });
+
         $this->reportable(function (Throwable $e) {
             //
         });

@@ -21,6 +21,9 @@ Route::get('/', [FrontendController::class, 'index'])->name('home');
 Route::get('/{menu}', [FrontendController::class, 'index'])
     ->where('menu', 'projects|locator|map3d|inventory|calculator|news|contact')
     ->name('frontend.menu');
+Route::get('/ban-do-3d/{identifier?}', [FrontendController::class, 'showStandaloneMap3d'])
+    ->where('identifier', '[A-Za-z0-9\-_]+')
+    ->name('frontend.map3d.standalone');
 Route::get('/api/projects/{projectId}/units', [FrontendController::class, 'getProjectUnits'])->name('frontend.project.units');
 Route::get('/api/projects/{projectId}/map-config', [FrontendController::class, 'getProjectMapConfig'])->name('frontend.project.map-config');
 Route::get('/api/inventory/sheet', [FrontendController::class, 'getGoogleSheetInventory'])->name('frontend.inventory.sheet');
@@ -115,16 +118,22 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/unit-locators/project/{projectId}/bulk-sync-locator', [ProjectUnitLocatorController::class, 'bulkSyncLocator'])->name('unit-locators.bulk-sync-locator');
     Route::get('/unit-locators/project/{projectId}/axis-locators', [ProjectUnitLocatorController::class, 'getAxisLocators'])->name('unit-locators.axis-locators');
 
-    // Bản đồ 3D (Tách riêng khỏi Chỉ căn Dự án)
+    // Bản đồ 3D (Quản lý danh sách Map 3D do người dùng tạo & gán dự án)
     Route::get('/map-3d', [ProjectMapConfigController::class, 'index'])->name('map-3d.index');
-    Route::get('/map-3d/project/{projectId}', [ProjectMapConfigController::class, 'edit'])->name('map-3d.edit');
-    Route::post('/map-3d/project/{projectId}', [ProjectMapConfigController::class, 'update'])->name('map-3d.update');
+    Route::get('/map-3d/create', [ProjectMapConfigController::class, 'create'])->name('map-3d.create');
+    Route::post('/map-3d', [ProjectMapConfigController::class, 'store'])->name('map-3d.store');
+    Route::get('/map-3d/{mapConfig}', [ProjectMapConfigController::class, 'edit'])->whereNumber('mapConfig')->name('map-3d.edit');
+    Route::post('/map-3d/{mapConfig}', [ProjectMapConfigController::class, 'update'])->whereNumber('mapConfig')->name('map-3d.update');
+    Route::patch('/map-3d/{mapConfig}/project', [ProjectMapConfigController::class, 'assignProject'])->whereNumber('mapConfig')->name('map-3d.assign-project');
+    Route::delete('/map-3d/{mapConfig}', [ProjectMapConfigController::class, 'destroy'])->whereNumber('mapConfig')->name('map-3d.destroy');
 
-    // Legacy redirect for old map-3d URL
+    // Legacy project-based routes
+    Route::get('/map-3d/project/{projectId}', [ProjectMapConfigController::class, 'editByProject'])->name('map-3d.edit-by-project');
+    Route::post('/map-3d/project/{projectId}', [ProjectMapConfigController::class, 'updateByProject'])->name('map-3d.update-by-project');
     Route::get('/unit-locators/project/{projectId}/map-3d', function ($projectId) {
-        return redirect()->route('admin.map-3d.edit', $projectId);
+        return redirect()->route('admin.map-3d.edit-by-project', $projectId);
     })->name('unit-locators.map-3d');
-    Route::post('/unit-locators/project/{projectId}/map-3d', [ProjectMapConfigController::class, 'update'])->name('unit-locators.map-3d.update');
+    Route::post('/unit-locators/project/{projectId}/map-3d', [ProjectMapConfigController::class, 'updateByProject'])->name('unit-locators.map-3d.update');
 
     // Cấu hình Bảng Hàng Online (Tách riêng khỏi Chỉ căn Dự án)
     Route::get('/online-inventory', [ProjectUnitLocatorController::class, 'onlineInventoryIndex'])->name('online-inventory.index');

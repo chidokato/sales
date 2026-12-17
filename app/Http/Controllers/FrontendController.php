@@ -365,7 +365,10 @@ class FrontendController extends Controller
      */
     public function getProjectMapConfig(int $projectId)
     {
-        $config = ProjectMapConfig::where('project_id', $projectId)->first();
+        $config = ProjectMapConfig::where('project_id', $projectId)
+            ->orderByDesc('is_active')
+            ->orderByDesc('id')
+            ->first();
 
         $availableCount = ProjectUnitLocator::where('project_id', $projectId)
             ->where('status', 'available')
@@ -427,11 +430,13 @@ class FrontendController extends Controller
                 'model_url' => $config->model_url ?: $sampleUrl,
                 'map_type' => $config->map_type ?? '3d_model',
                 'overlay_image_url' => $config->overlay_image_url,
+                'plan_2d_image_url' => $config->plan_2d_image_url,
                 'overlay_width_m' => $config->overlay_width_m ?? 800,
                 'overlay_height_m' => $config->overlay_height_m,
                 'overlay_opacity' => $config->overlay_opacity ?? 0.90,
                 'exclude_osm_bbox' => $config->exclude_osm_bbox,
                 'zones' => $config->zones ?? [],
+                'ui_settings' => $config->ui_settings ?? [],
                 'is_active' => $config->is_active,
             ],
         ]);
@@ -713,5 +718,144 @@ class FrontendController extends Controller
                 'image' => 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=600&auto=format&fit=crop&q=80',
             ],
         ];
+    }
+
+    /**
+     * Trang Bản đồ 3D độc lập toàn màn hình (theo slug hoặc project_id).
+     */
+    public function showStandaloneMap3d(Request $request, ?string $identifier = null)
+    {
+        $activeConfigs = ProjectMapConfig::where('is_active', true)->orderBy('id')->get();
+        $allConfigIds = $activeConfigs->pluck('project_id')->toArray();
+
+        $postsById = collect();
+        try {
+            if (!empty($allConfigIds)) {
+                $postsById = SharedDatabase::table('posts')
+                    ->select(['id', 'name', 'slug', 'img', 'address', 'total_product'])
+                    ->whereIn('id', $allConfigIds)
+                    ->get()
+                    ->keyBy('id');
+            }
+        } catch (Exception $e) {
+            $postsById = collect();
+        }
+
+        $availableMapProjects = $activeConfigs->map(function ($cfg) use ($postsById) {
+            $post = $postsById->get($cfg->project_id);
+            $unitSample = !$post ? ProjectUnitLocator::where('project_id', $cfg->project_id)->first() : null;
+            return (object) [
+                'id' => (int) $cfg->project_id,
+                'name' => $post->name ?? ($unitSample->project_name ?? ('Dự án #' . $cfg->project_id)),
+                'slug' => $post->slug ?? (string) $cfg->project_id,
+                'address' => $post->address ?? 'Việt Nam',
+                'map_type' => $cfg->map_type ?? '3d_model',
+            ];
+        })->values();
+
+        $mapId = (int) $request->query('map_id', 0);
+        $config = $mapId > 0 ? ProjectMapConfig::find($mapId) : null;
+
+        $projectId = (int) $request->query('project_id', 0);
+        if ($config && $projectId <= 0 && $config->project_id) {
+            $projectId = (int) $config->project_id;
+        }
+
+        if ($projectId <= 0 && !empty($identifier)) {
+            if (ctype_digit($identifier)) {
+                $projectId = (int) $identifier;
+            } else {
+                try {
+                    $matched = SharedDatabase::table('posts')->where('slug', $identifier)->first();
+                    if ($matched) {
+                        $projectId = (int) $matched->id;
+                    }
+                } catch (Exception $e) {
+                    // ignore
+                }
+                if ($projectId <= 0) {
+                    $matchedLocal = $availableMapProjects->firstWhere('slug', $identifier);
+                    if ($matchedLocal) {
+                        $projectId = (int) $matchedLocal->id;
+                    }
+                }
+            }
+        }
+
+        if ($projectId <= 0) {
+            $projectId = (int) ($activeConfigs->first()->project_id ?? ProjectUnitLocator::value('project_id') ?? 788);
+        }
+
+        if (!$config) {
+            $config = ProjectMapConfig::where('project_id', $projectId)
+                ->orderByDesc('is_active')
+                ->orderByDesc('id')
+                ->first();
+        }
+        if (!$config) {
+            $config = new ProjectMapConfig([
+                'project_id' => $projectId,
+                'map_type' => '3d_model',
+                'longitude' => 105.7885,
+                'latitude' => 20.9965,
+                'altitude' => 0,
+                'rotation_x' => 90,
+                'rotation_y' => 0,
+                'rotation_z' => 0,
+                'scale' => 1,
+                'default_zoom' => 16.2,
+                'default_pitch' => 60,
+                'default_bearing' => -20,
+                'model_3d_path' => 'models/sample-tower.glb',
+                'zones' => [],
+                'ui_settings' => [],
+                'is_active' => true,
+            ]);
+        }
+
+        $project = null;
+        try {
+            $project = SharedDatabase::table('posts')
+                ->select(['id', 'name', 'slug', 'img', 'address', 'total_product', 'description'])
+                ->where('id', $projectId)
+                ->first();
+        } catch (Exception $e) {
+            $project = null;
+        }
+
+        if (!$project) {
+            $sampleUnit = ProjectUnitLocator::where('project_id', $projectId)->first();
+            $project = (object) [
+                'id' => $projectId,
+                'name' => $sampleUnit->project_name ?? ('Dự án #' . $projectId),
+                'slug' => (string) $projectId,
+                'img' => null,
+                'address' => 'Việt Nam',
+                'total_product' => 0,
+                'description' => '',
+            ];
+        }
+
+        $units = ProjectUnitLocator::where('project_id', $projectId)
+            ->orderBy('block')
+            ->orderBy('floor')
+            ->orderBy('unit_code')
+            ->get();
+
+        $floorplans = ProjectFloorplan::where('project_id', $projectId)->get();
+        $perspectives = ProjectPerspective::where('project_id', $projectId)->get();
+        $templates = ProjectTemplate::where('project_id', $projectId)->get();
+        $mapboxToken = ProjectMapConfig::getMapboxToken();
+
+        return view('frontend.map-3d-standalone', compact(
+            'project',
+            'config',
+            'units',
+            'floorplans',
+            'perspectives',
+            'templates',
+            'mapboxToken',
+            'availableMapProjects'
+        ));
     }
 }
