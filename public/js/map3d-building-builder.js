@@ -17,11 +17,10 @@
         const ctx = canvas.getContext('2d');
 
         const isModern = style === 'modern';
-        const wallColor = isModern ? '#dfe4ea' : '#ebe4d8';
-        const groundColor = isModern ? '#2b303a' : '#3d4149';
-        const trimColor = isModern ? '#94a3b8' : '#cfc6b6';
-        const winBg = isModern ? '#1e293b' : '#2f3742';
-        const winFrame = isModern ? '#cbd5e1' : '#f5f1ea';
+        const wallColor = isModern ? '#c9c5bb' : '#d8c9b3';
+        const groundColor = isModern ? '#565b5b' : '#6a6258';
+        const trimColor = isModern ? '#99978e' : '#ad9c85';
+        const winFrame = isModern ? '#aaa9a1' : '#b8a991';
 
         // Fill upper wall
         ctx.fillStyle = wallColor;
@@ -69,7 +68,10 @@
 
                 ctx.fillStyle = winFrame;
                 ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
-                ctx.fillStyle = winBg;
+                const glass = ctx.createLinearGradient(0, wy, 0, wy + wh);
+                glass.addColorStop(0, isModern ? '#65767a' : '#6e766f');
+                glass.addColorStop(1, '#353b3b');
+                ctx.fillStyle = glass;
                 ctx.fillRect(wx, wy, ww, wh);
                 // Window cross mullions
                 ctx.fillStyle = winFrame;
@@ -100,12 +102,12 @@
         const ctx = canvas.getContext('2d');
 
         // Light neutral base so MeshLambertMaterial.color tints cleanly
-        ctx.fillStyle = '#e2e8f0';
+        ctx.fillStyle = '#ded5c5';
         ctx.fillRect(0, 0, w, h);
 
         // Vertical standing-seam / tile ribs
         for (let x = 0; x < w; x += 16) {
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+            ctx.fillStyle = 'rgba(59, 48, 38, 0.13)';
             ctx.fillRect(x, 0, 2, h);
         }
         // Horizontal tile courses
@@ -118,7 +120,7 @@
             const dx = b * 128 + 48;
             ctx.fillStyle = '#cbd5e1';
             ctx.fillRect(dx - 3, 36, 38, 48);
-            ctx.fillStyle = '#1e293b';
+            ctx.fillStyle = '#535b58';
             ctx.fillRect(dx, 40, 32, 40);
             ctx.fillStyle = '#e2e8f0';
             ctx.fillRect(dx + 15, 40, 2, 40);
@@ -141,6 +143,10 @@
             u0, v0, u1, v0, u1, v1,
             u0, v0, u1, v1, u0, v1
         );
+    }
+
+    function getArchitecturalRoofColor(color) {
+        return new THREE.Color(color || '#475569').lerp(new THREE.Color('#ae9e87'), 0.76);
     }
 
     function buildBuildingGeometries(points, oLng, oLat, mPerLng, mPerLat, floors, totalHeight, originMerc, meterScale) {
@@ -370,6 +376,7 @@
     global.Map3DBuildingBuilder = {
         getFacadeTexture,
         getRoofTexture,
+        getArchitecturalRoofColor,
         buildBuildingGeometries,
         createRoofLabelMesh,
         applyNaturalMapTheme,

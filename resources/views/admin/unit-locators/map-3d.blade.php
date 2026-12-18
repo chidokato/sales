@@ -1250,7 +1250,7 @@ function adminMapLibreStudio() {
                 const isBulk = this.isLotSelected(lot);
                 let roofColor = 0x475569;
                 try {
-                    roofColor = isSel ? 0xdc2626 : (isBulk ? 0x06b6d4 : new THREE.Color(lot.roof_color || '#475569'));
+                    roofColor = isSel ? 0xdc2626 : (isBulk ? 0x06b6d4 : Map3DBuildingBuilder.getArchitecturalRoofColor(lot.roof_color));
                 } catch (e) {}
                 const wallMat = new THREE.MeshLambertMaterial({
                     map: Map3DBuildingBuilder.getFacadeTexture(style, floors),

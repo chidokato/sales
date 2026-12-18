@@ -37,6 +37,23 @@
             box-shadow: 0 0 0 3px #4ade80, 0 0 14px #86efac;
         }
         .k-amenity-pin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        .k-amenity-name {
+            display: none;
+            position: absolute;
+            left: calc(100% + 4px);
+            top: 50%;
+            transform: translateY(-50%);
+            width: max-content;
+            max-width: 145px;
+            padding: 4px 7px;
+            border-radius: 7px;
+            background: #14532d;
+            color: #fff;
+            font: 700 11px/1.25 system-ui, sans-serif;
+            text-align: left;
+            box-shadow: 0 2px 6px #0006;
+        }
+        .show-amenity-names .k-amenity-name { display: block; }
         html, body {
             margin: 0;
             padding: 0;
@@ -243,25 +260,34 @@
         --}}
         <div class="absolute top-full left-0 mt-2 grid gap-1 rounded-xl bg-slate-900/90 p-1.5 shadow-lg pointer-events-auto" role="group" aria-label="Lớp hiển thị bản đồ">
             <template x-for="layer in mapLayerOptions" :key="layer.key">
+                <div class="flex gap-1">
                 <button type="button" @click="toggleMapLayer(layer.key)" :aria-pressed="visibleMapLayers[layer.key]"
-                    class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] font-bold transition"
+                    class="flex flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] font-bold transition"
                     :class="visibleMapLayers[layer.key] ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10'">
                     <i class="fa-solid w-4 text-center" :class="visibleMapLayers[layer.key] ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
                     <span x-text="layer.label"></span>
                 </button>
+                <button type="button" x-show="layer.key === 'amenities' && numberedAmenities.length"
+                    @click="amenityListOpen = !amenityListOpen" :aria-expanded="amenityListOpen"
+                    aria-controls="kp-amenity-list" aria-label="Danh sách tiện ích"
+                    class="rounded-lg bg-white/15 px-2.5 text-white hover:bg-white/25">
+                    <i class="fa-solid" :class="amenityListOpen ? 'fa-chevron-left' : 'fa-chevron-right'" aria-hidden="true"></i>
+                </button>
+                </div>
             </template>
-            <details x-show="visibleMapLayers.amenities && numberedAmenities.length" x-cloak
-                class="rounded-lg bg-white/10 px-2.5 py-2 text-[11px] text-white">
-                <summary class="cursor-pointer font-bold">Danh sách tiện ích 01–08</summary>
+            <div id="kp-amenity-list" x-show="amenityListOpen && numberedAmenities.length" x-cloak
+                @keydown.escape="amenityListOpen = false" x-transition.opacity
+                class="absolute left-full top-0 ml-1.5 w-[min(12rem,40vw)] rounded-xl bg-slate-900/95 px-2.5 py-2 text-[11px] text-white shadow-lg">
+                <div class="font-bold">Tiện ích nội khu</div>
                 <div class="mt-1 grid gap-1 max-h-[35vh] overflow-y-auto">
                     <template x-for="[number, name] in numberedAmenities" :key="number">
                         <button type="button" class="rounded px-1.5 py-1 text-left hover:bg-white/15"
                             :aria-pressed="selectedPerspective?.amenityNumber === number"
                             :class="selectedPerspective?.amenityNumber === number ? 'bg-emerald-700' : ''"
-                            @click="openAmenity(number, name)" x-text="number + ' · ' + name"></button>
+                            @click="openAmenity(number, name); amenityListOpen = false" x-text="number + ' · ' + name"></button>
                     </template>
                 </div>
-            </details>
+            </div>
         </div>
     </header>
 
@@ -732,6 +758,7 @@
                 rotateRaf: null,
                 markers: [],
                 visibleMapLayers: { amenities: true, lotCodes: true, zones: true },
+                amenityListOpen: false,
                 mapLayerOptions: [
                     { key: 'amenities', label: 'Tiện ích nội khu' },
                     { key: 'lotCodes', label: 'Mã căn' },
@@ -910,7 +937,13 @@
                         Map3DBuildingBuilder.applyNaturalMapTheme(this.map);
                     });
                     this.map.on('zoomstart', () => this.updateRoofLabelVisibility());
-                    this.map.on('zoomend', () => this.updateRoofLabelVisibility());
+                    const updateAmenityNames = () => {
+                        this.map.getContainer().classList.toggle('show-amenity-names', this.map.getZoom() >= 17.5);
+                    };
+                    this.map.on('zoomend', () => {
+                        this.updateRoofLabelVisibility();
+                        updateAmenityNames();
+                    });
 
                     this.map.on('load', () => {
                         if (this.config.overlay_image_url) {
@@ -920,6 +953,7 @@
                         this.syncLotsHitLayer();
                         this.addThreeLotsLayer();
                         this.renderMarkers();
+                        updateAmenityNames();
                         this.applyMapLayerVisibility();
 
                         setTimeout(() => {
@@ -1108,7 +1142,7 @@
                             roofMat.color.set(tc);
                             roofCapMat.color.set(tc);
                         } else {
-                            const rc = lot.roof_color || '#475569';
+                            const rc = Map3DBuildingBuilder.getArchitecturalRoofColor(lot.roof_color);
                             wallMat.color.set('#ffffff');
                             roofMat.color.set(rc);
                             roofCapMat.color.set(rc);
@@ -1372,6 +1406,11 @@
                             badge.dataset.amenityNumber = number;
                             badge.dataset.mapLayer = 'amenities';
                             badge.textContent = number;
+                            const label = document.createElement('span');
+                            label.className = 'k-amenity-name';
+                            label.setAttribute('aria-hidden', 'true');
+                            label.textContent = name;
+                            badge.append(label);
                             badge.title = badge.ariaLabel = `${number} · ${name}`;
                             badge.addEventListener('click', event => {
                                 event.stopPropagation();
