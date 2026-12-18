@@ -89,18 +89,18 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/databases/{id}/table-data', [SharedDatabaseController::class, 'fetchTableData'])->name('databases.table-data');
 
     // Unit Locators (Chỉ căn Bất động sản)
-    Route::get('/unit-locators', [ProjectUnitLocatorController::class, 'index'])->name('unit-locators.index');
-    Route::get('/unit-locators/project/{projectId}', [ProjectUnitLocatorController::class, 'projectUnits'])->name('unit-locators.project');
-    Route::get('/unit-locators/project/{projectId}/create', [ProjectUnitLocatorController::class, 'create'])->name('unit-locators.create');
-    Route::post('/unit-locators/project/{projectId}/import-excel', [ProjectUnitLocatorController::class, 'importExcel'])->name('unit-locators.import-excel');
+    Route::get('/unit-locators', fn () => redirect()->route('admin.shared-projects.index'))->name('unit-locators.index');
+    Route::get('/unit-locators/project/{projectId}', fn () => redirect()->route('admin.shared-projects.index'))->name('unit-locators.project');
+    Route::get('/unit-locators/project/{projectId}/create', fn () => abort(410))->name('unit-locators.create');
+    Route::post('/unit-locators/project/{projectId}/import-excel', fn () => abort(410))->name('unit-locators.import-excel');
     Route::post('/unit-locators/project/{projectId}/save-poster-config', [ProjectUnitLocatorController::class, 'savePosterConfig'])->name('unit-locators.save-poster-config');
     Route::post('/unit-locators/project/{projectId}/save-inventory-config', [ProjectUnitLocatorController::class, 'saveInventoryConfig'])->name('unit-locators.save-inventory-config');
     Route::get('/unit-locators/project/{projectId}/preview-inventory-sheet', [ProjectUnitLocatorController::class, 'previewInventorySheet'])->name('unit-locators.preview-inventory-sheet');
-    Route::post('/unit-locators/project/{projectId}/sync-inventory-units', [ProjectUnitLocatorController::class, 'syncInventoryUnits'])->name('unit-locators.sync-inventory-units');
+    Route::post('/unit-locators/project/{projectId}/sync-inventory-units', fn () => abort(410))->name('unit-locators.sync-inventory-units');
     Route::post('/unit-locators/project/{projectId}/bulk-update', [ProjectUnitLocatorController::class, 'bulkUpdate'])->name('unit-locators.bulk-update');
     Route::post('/unit-locators/project/{projectId}/bulk-layout-3d', [ProjectUnitLocatorController::class, 'bulkUpdateLayout3d'])->name('unit-locators.bulk-layout-3d');
     Route::post('/unit-locators/project/{projectId}/bulk-delete', [ProjectUnitLocatorController::class, 'bulkDelete'])->name('unit-locators.bulk-delete');
-    Route::post('/unit-locators', [ProjectUnitLocatorController::class, 'store'])->name('unit-locators.store');
+    Route::post('/unit-locators', fn () => abort(410))->name('unit-locators.store');
     Route::post('/unit-locators/floorplans', [ProjectUnitLocatorController::class, 'storeFloorplan'])->name('unit-locators.floorplan.store');
     Route::delete('/unit-locators/floorplans/{id}', [ProjectUnitLocatorController::class, 'destroyFloorplan'])->name('unit-locators.floorplan.destroy');
     Route::post('/unit-locators/templates', [ProjectUnitLocatorController::class, 'storeTemplate'])->name('unit-locators.templates.store');

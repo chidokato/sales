@@ -1,16 +1,29 @@
 @extends('layouts.admin')
 
-@section('title', 'Studio Bản đồ 3D - ' . ($project?->name ?? 'Dự án BĐS'))
-@section('page-title', 'Studio Bản đồ 3D: ' . ($project?->name ?? 'Dự án'))
+@php
+    $editorSection = $config->exists ? request()->query('section') : null;
+    $sectionTitle = match ($editorSection) {
+        'lots' => 'Chỉnh sửa Căn/Tòa 3D',
+        'content' => 'Chỉnh sửa Phân khu & Tiện ích',
+        default => 'Studio Bản đồ 3D',
+    };
+    $focusedEditor = in_array($editorSection, ['lots', 'content'], true);
+@endphp
+
+@section('title', $sectionTitle . ' - ' . ($project?->name ?? 'Dự án BĐS'))
+@section('page-title', $sectionTitle . ': ' . ($project?->name ?? 'Dự án'))
 
 @section('header-actions')
     <a
-        href="{{ route('admin.map-3d.index') }}"
+        href="{{ route($focusedEditor ? 'admin.shared-projects.index' : 'admin.map-3d.index') }}"
         class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-sm transition"
     >
         <i class="fa-solid fa-arrow-left text-xs"></i>
         <span>Danh sách dự án</span>
     </a>
+    @if($focusedEditor)
+        <a href="{{ route('admin.map-3d.edit', $config->id) }}" class="inline-flex items-center rounded-xl border bg-white px-3 py-2 text-xs font-bold text-slate-700">Mở Studio đầy đủ</a>
+    @endif
 
     @if($config->exists && $project)
         <a
@@ -104,14 +117,14 @@
             @endif
 
             <!-- 3 Studio Tabs -->
-            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl text-[11px] font-bold">
-                <button type="button" @click="tab = 'overlay'" :class="tab === 'overlay' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'" class="py-1.5 rounded-lg transition">
+            <div class="grid {{ $focusedEditor ? 'grid-cols-1' : 'grid-cols-3' }} gap-1 p-1 bg-slate-100 rounded-xl text-[11px] font-bold">
+                <button @if($focusedEditor) hidden @endif type="button" @click="tab = 'overlay'" :class="tab === 'overlay' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'" class="py-1.5 rounded-lg transition">
                     1. Vị trí & Kích thước
                 </button>
-                <button type="button" @click="tab = 'lots'" :class="tab === 'lots' ? 'bg-white text-rose-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'" class="py-1.5 rounded-lg transition">
+                <button @if($editorSection === 'content') hidden @endif type="button" @click="tab = 'lots'" :class="tab === 'lots' ? 'bg-white text-rose-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'" class="py-1.5 rounded-lg transition">
                     2. Khối 3D (<span x-text="uiSettings.lots_3d.length"></span>)
                 </button>
-                <button type="button" @click="tab = 'content'" :class="tab === 'content' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'" class="py-1.5 rounded-lg transition">
+                <button @if($editorSection === 'lots') hidden @endif type="button" @click="tab = 'content'" :class="tab === 'content' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500 hover:text-slate-800'" class="py-1.5 rounded-lg transition">
                     3. Khu & Tour
                 </button>
             </div>
@@ -675,6 +688,7 @@
                 <button
                     type="button"
                     @click="toggleBoxSelectMode()"
+                    x-show="!contentOnly"
                     :class="boxSelectMode ? 'bg-amber-500 text-white shadow-sm' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'"
                     class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5"
                     title="Kéo chuột trái trên bản đồ để khoanh chọn nhiều khối 3D cùng lúc"
@@ -709,7 +723,8 @@ function adminMapLibreStudio() {
     const assetRoot = @json(rtrim(asset('/'), '/'));
 
     return {
-        tab: 'overlay',
+        tab: @js($focusedEditor ? $editorSection : 'overlay'),
+        contentOnly: @js($editorSection === 'content'),
         preview3D: true,
         currentOverlayUrl: @json($config->overlay_image_url),
         overlayFileName: '',
@@ -847,7 +862,7 @@ function adminMapLibreStudio() {
                     this.updateDrawPreview();
                     return;
                 }
-                if (this.boxSelectMode) return;
+                if (this.boxSelectMode || this.contentOnly) return;
                 // Click a 3D lot directly on the map
                 const hit = this.pickLotAtPoint(e.point.x, e.point.y);
                 if (hit) {

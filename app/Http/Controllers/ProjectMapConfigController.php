@@ -220,11 +220,16 @@ class ProjectMapConfigController extends Controller
     /**
      * Legacy route: mở cấu hình theo project_id (chuyển hướng sang edit map hoặc create).
      */
-    public function editByProject(int $projectId)
+    public function editByProject(Request $request, int $projectId)
     {
         $existing = ProjectMapConfig::where('project_id', $projectId)->orderByDesc('id')->first();
         if ($existing) {
-            return redirect()->route('admin.map-3d.edit', $existing->id);
+            $section = $request->query('section');
+            $parameters = ['mapConfig' => $existing->id];
+            if (in_array($section, ['lots', 'content'], true)) {
+                $parameters['section'] = $section;
+            }
+            return redirect()->route('admin.map-3d.edit', $parameters);
         }
 
         return redirect()->route('admin.map-3d.create', ['project_id' => $projectId]);

@@ -278,16 +278,6 @@
                         <span x-text="isLoadingInventory ? 'Đang kiểm tra...' : 'Kiểm Tra & Tải Xem Trước'"></span>
                     </button>
 
-                    <button 
-                        type="button" 
-                        @click="syncInventoryUnitsToDatabase()"
-                        :disabled="isSyncingUnits || isLoadingInventory"
-                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 disabled:opacity-50"
-                        title="Nạp tự động toàn bộ căn trong sheet này vào danh sách chỉ căn hộ của dự án"
-                    >
-                        <i class="fa-solid fa-cloud-arrow-down text-xs" :class="isSyncingUnits ? 'animate-bounce' : ''"></i>
-                        <span x-text="isSyncingUnits ? 'Đang nạp căn...' : 'Nạp Căn Vào CSDL Chỉ Căn'"></span>
-                    </button>
                 </div>
             </div>
         </form>
