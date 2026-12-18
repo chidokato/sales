@@ -142,6 +142,12 @@
                     Bất động sản
                 </div>
 
+                <a href="{{ route('admin.shared-projects.index') }}"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all {{ request()->routeIs('admin.shared-projects.*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+                    <i class="fa-solid fa-building text-base w-5 text-center"></i>
+                    <span>Quản lý Dự án (DB dùng chung)</span>
+                </a>
+
                 <!-- Unit Locators (Chỉ căn) -->
                 <a 
                     href="{{ route('admin.unit-locators.index') }}" 

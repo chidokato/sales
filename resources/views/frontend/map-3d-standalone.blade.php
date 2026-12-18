@@ -810,12 +810,23 @@
                 },
                 refreshAmenityPins() {
                     const selected = this.selectedPerspective?.amenityNumber;
+                    const zone = this.zonesList.find(z => z.id === this.activeZoneId);
+                    const ring = zone?.coordinates || [];
                     this.markers.forEach(marker => {
                         const pin = marker.getElement();
                         if (!pin.dataset.amenityNumber) return;
                         const active = pin.dataset.amenityNumber === selected;
+                        const { lng, lat } = marker.getLngLat();
+                        let inside = false;
+                        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+                            const [ax, ay] = ring[i].map(Number);
+                            const [bx, by] = ring[j].map(Number);
+                            if ((ay > lat) !== (by > lat) && lng < ax + (bx - ax) * (lat - ay) / (by - ay)) {
+                                inside = !inside;
+                            }
+                        }
                         pin.classList.toggle('is-active', active);
-                        pin.classList.toggle('is-muted', Boolean(selected) && !active);
+                        pin.classList.toggle('is-muted', selected ? !active : ring.length >= 3 && !inside);
                         pin.setAttribute('aria-pressed', String(active));
                     });
                 },
@@ -825,6 +836,7 @@
 
                 init() {
                     this.$watch('selectedPerspective', () => this.refreshAmenityPins());
+                    this.$watch('activeZoneId', () => this.refreshAmenityPins());
                     this.buildTourSteps();
                     this.initMapLibre();
                     ['activeType', 'activeBlock', 'activeStatus', 'activeZoneId', 'selectedItem'].forEach(k => {
@@ -1060,9 +1072,8 @@
                         'Biệt thự song lập': '#a855f7',
                         'Biệt thự đơn lập': '#ec4899',
                     };
-                    threeState.meshes.forEach(({ lot, group, wallMat, roofMat, roofCapMat }) => {
+                    threeState.meshes.forEach(({ lot, group, wallMat, roofMat, roofCapMat, roofLabel }) => {
                         let visible = true;
-                        if (activeZone && lot.zone_or_block && lot.zone_or_block !== activeZone.name) visible = false;
                         if (this.activeType && lot.type !== this.activeType) visible = false;
                         if (this.activeBlock && lot.zone_or_block !== this.activeBlock) visible = false;
                         if (this.activeStatus && lot.status !== this.activeStatus) visible = false;
@@ -1088,6 +1099,15 @@
                             roofMat.color.set(rc);
                             roofCapMat.color.set(rc);
                         }
+                        if (activeZone && lot.zone_or_block && lot.zone_or_block !== activeZone.name && !isSelected) {
+                            wallMat.color.multiplyScalar(0.48);
+                            roofMat.color.multiplyScalar(0.48);
+                            roofCapMat.color.multiplyScalar(0.48);
+                        }
+                        if (roofLabel) {
+                            roofLabel.material.opacity = activeZone && lot.zone_or_block &&
+                                lot.zone_or_block !== activeZone.name && !isSelected ? 0.5 : 1;
+                        }
                     });
                     if (this.map?.getLayer('kp-lots-selected-outline')) {
                         const selUid = this.selectedItem?._uid || '';
@@ -1095,7 +1115,6 @@
                     }
                     if (this.map?.getLayer('kp-lots-hit-fill')) {
                         const filters = ['all'];
-                        if (activeZone) filters.push(['==', ['get', 'zone'], activeZone.name]);
                         if (this.activeType) filters.push(['==', ['get', 'type'], this.activeType]);
                         if (this.activeBlock) filters.push(['==', ['get', 'zone'], this.activeBlock]);
                         if (this.activeStatus) filters.push(['==', ['get', 'status'], this.activeStatus]);
@@ -1104,6 +1123,19 @@
                         if (this.map.getLayer('kp-lots-hit-outline')) {
                             this.map.setFilter('kp-lots-hit-outline', fExpr);
                         }
+                    }
+                    const highlight = ['==', ['to-string', ['get', 'id']], String(activeZone?.id ?? '')];
+                    if (this.map?.getLayer('kp-zones-fill')) {
+                        this.map.setPaintProperty('kp-zones-fill', 'fill-color',
+                            activeZone ? ['case', highlight, ['get', 'color'], '#0f172a'] : ['get', 'color']);
+                        this.map.setPaintProperty('kp-zones-fill', 'fill-opacity',
+                            activeZone ? ['case', highlight, 0.34, 0.40] : 0.22);
+                    }
+                    if (this.map?.getLayer('kp-zones-outline')) {
+                        this.map.setPaintProperty('kp-zones-outline', 'line-width',
+                            activeZone ? ['case', highlight, 4, 2] : 2.5);
+                        this.map.setPaintProperty('kp-zones-outline', 'line-opacity',
+                            activeZone ? ['case', highlight, 1, 0.50] : 0.85);
                     }
                     this.map?.triggerRepaint();
                 },

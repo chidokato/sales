@@ -20,6 +20,25 @@ class SharedDatabaseController extends Controller
         return view('admin.databases.index', compact('databases'));
     }
 
+    public function projects(Request $request)
+    {
+        $search = trim((string) $request->query('q', ''));
+        $projects = null;
+        try {
+            $projects = SharedDatabase::table('posts')
+                ->select('id', 'name', 'address')
+                ->where(fn ($query) => $query->where('sort_by', 'Product')->orWhereNull('sort_by'))
+                ->when($search !== '', fn ($query) => $query->where('name', 'like', '%' . $search . '%'))
+                ->orderByDesc('id')
+                ->paginate(30)
+                ->withQueryString();
+        } catch (Exception $exception) {
+            report($exception);
+        }
+
+        return view('admin.databases.projects', compact('projects', 'search'));
+    }
+
     /**
      * Store a newly created shared database.
      */
