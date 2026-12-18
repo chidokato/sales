@@ -125,6 +125,12 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/map-3d', [ProjectMapConfigController::class, 'store'])->name('map-3d.store');
     Route::get('/map-3d/{mapConfig}', [ProjectMapConfigController::class, 'edit'])->whereNumber('mapConfig')->name('map-3d.edit');
     Route::post('/map-3d/{mapConfig}', [ProjectMapConfigController::class, 'update'])->whereNumber('mapConfig')->name('map-3d.update');
+    Route::patch('/map-3d/{mapConfig}/lots/{index}', [ProjectMapConfigController::class, 'updateLotDetails'])
+        ->whereNumber(['mapConfig', 'index'])->name('map-3d.lots.update');
+    Route::post('/map-3d/{mapConfig}/lots/import/preview', [ProjectMapConfigController::class, 'previewLotImport'])
+        ->whereNumber('mapConfig')->name('map-3d.lots.preview');
+    Route::post('/map-3d/{mapConfig}/lots/import/apply', [ProjectMapConfigController::class, 'applyLotImport'])
+        ->whereNumber('mapConfig')->name('map-3d.lots.apply');
     Route::patch('/map-3d/{mapConfig}/project', [ProjectMapConfigController::class, 'assignProject'])->whereNumber('mapConfig')->name('map-3d.assign-project');
     Route::delete('/map-3d/{mapConfig}', [ProjectMapConfigController::class, 'destroy'])->whereNumber('mapConfig')->name('map-3d.destroy');
 

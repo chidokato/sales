@@ -59,6 +59,84 @@ class ProjectMapConfig extends Model
         'is_active' => 'boolean',
     ];
 
+    public function lots()
+    {
+        return $this->hasMany(ProjectMapLot::class, 'map_config_id')->orderBy('position');
+    }
+
+    public function settingsForMap(): array
+    {
+        $amenities = $this->featuresOfKind('amenity')->pluck('payload');
+        return array_replace($this->ui_settings ?? [], [
+            'lots_3d' => $this->exists ? $this->lots()->pluck('payload')->all() : [],
+            'pois' => $this->featurePayloads('poi'),
+            'amenity_images' => $amenities->pluck('perspective_image', 'code')->all(),
+            'numbered_amenities' => $amenities->map(fn ($item) => [$item['code'], $item['name'], $item['points']])->all(),
+        ]);
+    }
+
+    public function featuresOfKind(string $kind)
+    {
+        return $this->hasMany(ProjectMapFeature::class, 'map_config_id')
+            ->where('kind', $kind)->orderBy('position');
+    }
+
+    public function featurePayloads(string $kind): array
+    {
+        if (!$this->exists) {
+            return [];
+        }
+        return $this->featuresOfKind($kind)->get()->map(fn ($row) => array_replace(
+            $row->payload, ['_feature_code' => $row->code]
+        ))->all();
+    }
+
+    public function featureSignature(): string
+    {
+        return hash('sha256', serialize([
+            $this->featurePayloads('zone'), $this->featurePayloads('poi'), $this->featurePayloads('amenity'),
+        ]));
+    }
+
+    public function syncSpatialFeatures(string $kind, array $features): void
+    {
+        $relation = $this->featuresOfKind($kind);
+        $existing = $relation->get()->keyBy('position');
+        $existingCodes = $existing->pluck('code')->flip();
+        foreach (array_values($features) as $position => $feature) {
+            $code = $feature['_feature_code'] ?? '';
+            if (!is_string($code) || !$existingCodes->has($code)) {
+                $code = strtoupper($kind) . '-' . Str::ulid();
+            }
+            $existingCodes->forget($code);
+            unset($feature['_feature_code']);
+            $row = $existing->get($position) ?? new ProjectMapFeature;
+            $row->map_config_id = $this->id;
+            $row->position = $position;
+            $row->kind = $kind;
+            $row->code = $code;
+            $row->replacePayload($feature);
+        }
+        $relation->where('position', '>=', count($features))->delete();
+    }
+
+    public function syncLots(array $lots): void
+    {
+        $rows = [];
+        foreach (array_values($lots) as $position => $lot) {
+            $rows[] = [
+                'map_config_id' => $this->id,
+                'position' => $position,
+                'code' => isset($lot['code']) ? mb_substr((string) $lot['code'], 0, 255) : null,
+                'payload' => json_encode($lot, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION),
+            ];
+        }
+        foreach (array_chunk($rows, 100) as $chunk) {
+            $this->lots()->upsert($chunk, ['map_config_id', 'position'], ['code', 'payload']);
+        }
+        $this->lots()->where('position', '>=', count($rows))->delete();
+    }
+
     /**
      * Trả về URL công khai để tải file mô hình 3D (.glb/.gltf).
      */

@@ -8,6 +8,7 @@
         default => 'Studio Bản đồ 3D',
     };
     $focusedEditor = in_array($editorSection, ['lots', 'content'], true);
+    $mapSettings = $config->settingsForMap();
 @endphp
 
 @section('title', $sectionTitle . ' - ' . ($project?->name ?? 'Dự án BĐS'))
@@ -77,6 +78,8 @@
             <input type="hidden" name="map_type" value="aerial_image">
             <input type="hidden" name="zones" :value="JSON.stringify(zones)">
             <input type="hidden" name="ui_settings" :value="JSON.stringify(uiSettings)">
+            <input type="hidden" name="lots_signature" value="{{ hash('sha256', serialize($mapSettings['lots_3d'])) }}">
+            <input type="hidden" name="features_signature" value="{{ $config->featureSignature() }}">
             <input type="hidden" name="altitude" value="0">
             <input type="hidden" name="rotation_x" value="90">
             <input type="hidden" name="rotation_y" value="0">
@@ -613,7 +616,7 @@
                 @if((int) $config->id === 3)
                     <details class="space-y-2 border-t border-slate-200 pt-2">
                         <summary class="cursor-pointer text-[11px] font-extrabold text-slate-700">Ảnh phối cảnh tiện ích 01–08</summary>
-                        @foreach(['01' => 'Tổ hợp sân golf', '02' => 'Trường học', '03' => 'Vườn chủ đề nội khu', '04' => 'Trung tâm văn hoá & nghệ thuật', '05' => 'Công viên Thuỷ Viên', '06' => 'Công viên nước', '07' => 'Thương mại - Dịch vụ', '08' => 'Trung tâm y tế'] as $number => $name)
+                        @foreach($mapSettings['numbered_amenities'] as [$number, $name])
                             <label class="block text-[10px] font-semibold text-slate-600">
                                 {{ $number }} · {{ $name }}
                                 <input type="text" inputmode="url" x-model.trim="uiSettings.amenity_images['{{ $number }}']" placeholder="Dán đường dẫn ảnh" class="mt-1 w-full rounded border-slate-200 text-[11px]">
@@ -749,7 +752,7 @@ function adminMapLibreStudio() {
         keepOverlayAspect: true,
         overlayAspectRatio: null,
         currentPlan2dUrl: @json($config->plan_2d_image_url),
-        zones: @json($config->zones ?? []),
+        zones: @json($config->featurePayloads('zone')),
         activeLotIndex: null,
         lotFilterQuery: '',
         lotFilterZone: '',
@@ -807,7 +810,7 @@ function adminMapLibreStudio() {
             tour_steps: [],
             block_coords: @json(($projectBlocks ?? collect())->map(fn($b) => ['block' => $b, 'lng' => '', 'lat' => ''])->values()),
             lots_3d: [],
-        }, @json($config->ui_settings ?? [])),
+        }, @json($mapSettings)),
 
         init() {
             this.uiSettings.amenity_images = { ...this.uiSettings.amenity_images };
@@ -1173,6 +1176,10 @@ function adminMapLibreStudio() {
                 });
                 const data = await res.json().catch(() => ({}));
                 if (res.ok && data?.success) {
+                    formEl.elements.lots_signature.value = data.lots_signature;
+                    formEl.elements.features_signature.value = data.features_signature;
+                    this.zones = data.zones;
+                    this.uiSettings.pois = data.pois;
                     this.saveNoticeOk = true;
                     this.saveNotice = data.message || 'Đã lưu cấu hình Bản đồ 3D thành công.';
                 } else {

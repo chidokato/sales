@@ -22,13 +22,26 @@ class SharedDatabaseController extends Controller
 
     public function projects(Request $request)
     {
-        $search = trim((string) $request->query('q', ''));
+        $input = $request->query('q', '');
+        $search = is_string($input) ? trim(mb_substr($input, 0, 150)) : '';
+        $terms = preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $projects = null;
         try {
             $projects = SharedDatabase::table('posts')
                 ->select('id', 'name', 'address')
                 ->where(fn ($query) => $query->where('sort_by', 'Product')->orWhereNull('sort_by'))
-                ->when($search !== '', fn ($query) => $query->where('name', 'like', '%' . $search . '%'))
+                ->when($terms !== [], function ($query) use ($terms) {
+                    foreach ($terms as $term) {
+                        $pattern = '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+                        $query->where(function ($match) use ($term, $pattern) {
+                            $match->whereRaw("name LIKE ? ESCAPE '!'", [$pattern])
+                                ->orWhereRaw("address LIKE ? ESCAPE '!'", [$pattern]);
+                            if (preg_match('/^#?([0-9]{1,18})$/D', $term, $id)) {
+                                $match->orWhere('id', (int) $id[1]);
+                            }
+                        });
+                    }
+                })
                 ->orderByDesc('id')
                 ->paginate(30)
                 ->withQueryString();

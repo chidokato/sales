@@ -13,6 +13,40 @@ use Illuminate\Support\Facades\Storage;
 
 class ProjectMapConfigController extends Controller
 {
+    private const LOT_DETAIL_FIELDS = [
+        'code' => 'Mã căn/tòa', 'zone' => 'Phân khu', 'type' => 'Loại hình',
+        'area' => 'Diện tích', 'direction' => 'Hướng', 'road_width' => 'Lộ giới',
+        'price' => 'Giá', 'street' => 'Dãy/đường',
+    ];
+    private const FEATURE_FIELDS = [
+        'zone' => ['name' => 'Tên phân khu', 'color' => 'Màu', 'perspective_image' => 'Ảnh phối cảnh'],
+        'amenity' => ['name' => 'Tên tiện ích', 'perspective_image' => 'Ảnh phối cảnh'],
+        'poi' => ['name' => 'Tên điểm tiện ích', 'color' => 'Màu', 'perspective_image' => 'Ảnh phối cảnh'],
+    ];
+
+    private function editorFields(string $kind): array
+    {
+        abort_unless($kind === 'lots' || isset(self::FEATURE_FIELDS[$kind]), 404);
+        return $kind === 'lots' ? self::LOT_DETAIL_FIELDS : ['code' => 'Mã'] + self::FEATURE_FIELDS[$kind];
+    }
+
+    private function editorRows(ProjectMapConfig $config, string $kind)
+    {
+        $this->editorFields($kind);
+        return $kind === 'lots' ? $config->lots() : $config->featuresOfKind($kind);
+    }
+
+    private function editorRules(array $fields): array
+    {
+        $rules = array_fill_keys(array_keys($fields), 'nullable|string|max:255');
+        if (isset($rules['color'])) {
+            $rules['color'] .= '|regex:/^#[0-9a-fA-F]{6}$/';
+        }
+        if (isset($rules['perspective_image'])) {
+            $rules['perspective_image'] = 'nullable|string|max:2048';
+        }
+        return $rules;
+    }
     /**
      * Danh sách các Bản đồ 3D đã tạo.
      */
@@ -173,7 +207,195 @@ class ProjectMapConfigController extends Controller
         $config->ensureFolderExists();
         $project = $config->project_id ? $this->resolveProject((int) $config->project_id) : null;
 
+        $section = request()->query('section');
+        if (in_array($section, ['lots', 'content'], true)) {
+            $kind = $section === 'lots' ? 'lots' : (string) request()->query('kind', 'zone');
+            abort_if($section === 'content' && $kind === 'lots', 404);
+            $fields = $this->editorFields($kind);
+            $search = trim((string) request()->query('q', ''));
+            $lots = $this->editorRows($config, $kind)
+                ->when($search !== '', function ($query) use ($kind, $search) {
+                    $term = '%' . $search . '%';
+                    $query->where(function ($query) use ($kind, $term) {
+                        $query->where('code', 'like', $term);
+                        if ($kind === 'lots') {
+                            $query->orWhere('payload->zone', 'like', $term)->orWhere('payload->street', 'like', $term);
+                        } else {
+                            $query->orWhere('payload->name', 'like', $term);
+                        }
+                    });
+                })
+                ->paginate(25)->withQueryString();
+            $preview = session()->get('map_lot_import.' . $config->id . '.' . $kind);
+            return view('admin.map-3d.lots', compact('config', 'project', 'search', 'lots', 'fields', 'preview', 'kind', 'section'));
+        }
+
         return $this->renderEditorView($config, $project);
+    }
+
+    public function updateLotDetails(Request $request, int $mapId, int $index)
+    {
+        $kind = (string) $request->query('kind', 'lots');
+        $fields = $this->editorFields($kind);
+        $editable = $kind === 'lots' ? $fields : array_diff_key($fields, ['code' => true]);
+        $rules = $this->editorRules($editable);
+        if ($kind !== 'lots') {
+            $rules['name'] = 'required|string|max:255';
+        }
+        $rules['signature'] = 'required|string|size:64';
+        $validated = $request->validate($rules);
+
+        $connection = (new ProjectMapConfig)->getConnection();
+        $saved = $connection->transaction(function () use ($mapId, $index, $validated, $kind, $editable) {
+            $config = ProjectMapConfig::query()->lockForUpdate()->findOrFail($mapId);
+            $row = $this->editorRows($config, $kind)->whereKey($index)->first();
+            $lot = $row?->payload;
+            if (!is_array($lot) || !hash_equals(hash('sha256', serialize($lot)), $validated['signature'])) {
+                return false;
+            }
+
+            $values = array_intersect_key($validated, $editable);
+            if ($kind === 'zone') {
+                $this->validateZoneNames($config, [$row->id => $values['name']]);
+            }
+            $row->replacePayload(array_replace($lot, $values));
+            if ($kind === 'zone') {
+                $this->updateLotZoneNames($config, [($lot['name'] ?? '') => $values['name']]);
+            }
+            return true;
+        });
+
+        return $saved
+            ? back()->with('success', 'Đã lưu thông tin.')
+            : back()->withErrors(['lot' => 'Dữ liệu đã thay đổi. Mở lại dòng để kiểm tra trước khi lưu.']);
+    }
+
+    private function updateLotZoneNames(ProjectMapConfig $config, array $renames): void
+    {
+        $renames = array_filter($renames, fn ($to, $from) => $from !== '' && $to !== $from, ARRAY_FILTER_USE_BOTH);
+        if (!$renames) {
+            return;
+        }
+        foreach ($config->lots()->whereIn('payload->zone', array_keys($renames))->get() as $lot) {
+            $payload = $lot->payload;
+            $from = $payload['zone'] ?? '';
+            if (isset($renames[$from])) {
+                $lot->replacePayload(array_replace($payload, ['zone' => $renames[$from]]));
+            }
+        }
+    }
+
+    private function validateZoneNames(ProjectMapConfig $config, array $namesById): void
+    {
+        $zones = $config->featuresOfKind('zone')->get();
+        $names = $zones->map(fn ($zone) => mb_strtolower(trim($namesById[$zone->id] ?? $zone->payload['name'] ?? '')));
+        $original = $zones->countBy(fn ($zone) => mb_strtolower(trim($zone->payload['name'] ?? '')));
+        $final = $names->countBy();
+        foreach ($zones as $zone) {
+            $old = mb_strtolower(trim($zone->payload['name'] ?? ''));
+            $new = mb_strtolower(trim($namesById[$zone->id] ?? $old));
+            if ($old !== $new && (($original[$old] ?? 0) > 1 || ($final[$new] ?? 0) > 1)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'name' => 'Tên phân khu bị trùng. Kiểm tra lại tên để tránh gán nhầm căn/tòa.',
+                ]);
+            }
+        }
+    }
+
+    public function previewLotImport(Request $request, int $mapId)
+    {
+        $config = ProjectMapConfig::findOrFail($mapId);
+        $kind = (string) $request->query('kind', 'lots');
+        $sessionKey = 'map_lot_import.' . $mapId . '.' . $kind;
+        $request->session()->forget($sessionKey);
+        $request->validate(['rows' => 'required|string|max:8000000']);
+        $rows = json_decode($request->input('rows'), true);
+        $fields = array_diff_key($this->editorFields($kind), ['code' => true]);
+        $rules = $this->editorRules($fields);
+        $rules['code'] = 'required|string|max:255';
+        $rules['line'] = 'required|integer|min:2';
+        $rows = validator(['rows' => $rows], [
+            'rows' => 'required|array|min:1|max:5000',
+        ] + collect($rules)->mapWithKeys(fn ($rule, $key) => ['rows.*.' . $key => $rule])->all())->validate()['rows'];
+
+        $normalize = fn (string $code) => $kind === 'amenity' && preg_match('/^[1-8]$/', trim($code))
+            ? '0' . trim($code) : mb_strtoupper(trim($code));
+        $existing = $this->editorRows($config, $kind)->get()->groupBy(fn ($row) => $normalize($row->code ?? ''));
+        $duplicates = collect($rows)->countBy(fn ($row) => $normalize($row['code']));
+        $changes = [];
+        $skipped = [];
+        foreach ($rows as $row) {
+            $code = $normalize($row['code']);
+            $matches = $existing->get($code, collect());
+            $reason = match (true) {
+                $duplicates[$code] > 1 => 'Trùng mã trong file',
+                $matches->count() > 1 => 'Trùng mã trong bản đồ',
+                $matches->isEmpty() => 'Không tìm thấy mã trong bản đồ',
+                default => null,
+            };
+            $values = array_filter(array_intersect_key($row, $fields), fn ($value) => $value !== null && trim($value) !== '');
+            if (!$reason) {
+                $lot = $matches->first();
+                $values = array_filter($values, fn ($value, $key) => trim($value) !== (string) ($lot->payload[$key] ?? ''), ARRAY_FILTER_USE_BOTH);
+                $reason = $values ? null : 'Không có thông tin thay đổi';
+            }
+            if ($reason) {
+                $skipped[] = ['line' => $row['line'], 'code' => $row['code'], 'reason' => $reason];
+                continue;
+            }
+            $changes[] = [
+                'id' => $lot->id, 'line' => $row['line'], 'code' => $lot->code,
+                'signature' => hash('sha256', serialize($lot->payload)),
+                'values' => array_map('trim', $values),
+            ];
+        }
+        $request->session()->put($sessionKey, [
+            'token' => \Illuminate\Support\Str::random(40),
+            'changes' => $changes,
+            'skipped' => $skipped,
+        ]);
+        return back();
+    }
+
+    public function applyLotImport(Request $request, int $mapId)
+    {
+        $kind = (string) $request->query('kind', 'lots');
+        $this->editorFields($kind);
+        $sessionKey = 'map_lot_import.' . $mapId . '.' . $kind;
+        $token = $request->validate(['token' => 'required|string|size:40'])['token'];
+        $preview = $request->session()->get($sessionKey);
+        if (!$preview || !hash_equals($preview['token'], $token) || !$preview['changes']) {
+            return back()->withErrors(['import' => 'Bản xem trước không còn hợp lệ. Hãy tải lại file.']);
+        }
+        $saved = (new ProjectMapConfig)->getConnection()->transaction(function () use ($mapId, $preview, $kind) {
+            $config = ProjectMapConfig::query()->lockForUpdate()->findOrFail($mapId);
+            $changes = collect($preview['changes'])->keyBy('id');
+            $allLots = $this->editorRows($config, $kind)->get();
+            $codeCounts = $allLots->countBy(fn ($lot) => mb_strtoupper(trim($lot->code ?? '')));
+            $lots = $allLots->filter(fn ($lot) => $changes->has($lot->id));
+            if ($lots->count() !== $changes->count() || $lots->contains(fn ($lot) => !hash_equals(
+                $changes[$lot->id]['signature'], hash('sha256', serialize($lot->payload))
+            ) || $codeCounts[mb_strtoupper(trim($lot->code ?? ''))] !== 1)) {
+                return false;
+            }
+            if ($kind === 'zone') {
+                $this->validateZoneNames($config, $changes->map(fn ($change) => $change['values']['name'] ?? null)->filter()->all());
+            }
+            $renames = [];
+            foreach ($lots as $lot) {
+                $values = $changes[$lot->id]['values'];
+                if ($kind === 'zone' && isset($values['name'])) {
+                    $renames[$lot->payload['name'] ?? ''] = $values['name'];
+                }
+                $lot->replacePayload(array_replace($lot->payload, $values));
+            }
+            $this->updateLotZoneNames($config, $renames);
+            return true;
+        });
+        $request->session()->forget($sessionKey);
+        return $saved
+            ? back()->with('success', 'Đã cập nhật ' . count($preview['changes']) . ' dòng từ Excel.')
+            : back()->withErrors(['import' => 'Dữ liệu đã thay đổi sau khi xem trước. Hãy tải lại file.']);
     }
 
     /**
@@ -352,9 +574,10 @@ class ProjectMapConfigController extends Controller
         }
 
         $zonesData = $existing?->zones;
+        $submittedZones = null;
         if ($request->has('zones')) {
             $decodedZones = json_decode((string) $request->input('zones', '[]'), true);
-            $zonesData = is_array($decodedZones) ? array_values($decodedZones) : [];
+            $submittedZones = is_array($decodedZones) ? array_values($decodedZones) : null;
         }
 
         $uiSettingsData = $existing?->ui_settings ?? [];
@@ -362,6 +585,23 @@ class ProjectMapConfigController extends Controller
             $decodedUi = json_decode((string) $request->input('ui_settings', '{}'), true);
             if (is_array($decodedUi)) {
                 $uiSettingsData = $decodedUi;
+            }
+        }
+        $submittedLots = $uiSettingsData['lots_3d'] ?? null;
+        $submittedPois = $request->has('ui_settings') ? ($uiSettingsData['pois'] ?? null) : null;
+        $submittedImages = $request->has('ui_settings') ? ($uiSettingsData['amenity_images'] ?? null) : null;
+        if (!$request->has('ui_settings')) {
+            $submittedLots = null;
+        }
+        foreach (['lots_3d', 'pois', 'amenity_images', 'numbered_amenities'] as $key) {
+            unset($uiSettingsData[$key]);
+            if (isset($existing->ui_settings[$key])) {
+                $uiSettingsData[$key] = $existing->ui_settings[$key];
+            }
+        }
+        foreach ([$submittedLots, $submittedZones, $submittedPois] as $rows) {
+            if ($rows !== null && (!is_array($rows) || count(array_filter($rows, 'is_array')) !== count($rows))) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['ui_settings' => 'Danh sách dữ liệu bản đồ không hợp lệ.']);
             }
         }
 
@@ -390,15 +630,48 @@ class ProjectMapConfigController extends Controller
             'is_active' => $request->has('is_active') ? $request->boolean('is_active') : ($existing ? $existing->is_active : true),
         ];
 
-        if ($existing) {
-            $existing->update($payload);
-            $config = $existing;
-        } else {
-            $config = ProjectMapConfig::create($payload + ['project_id' => $projectId]);
-            if (empty($config->name)) {
-                $config->update(['name' => 'Bản đồ 3D #' . $config->id]);
+        $config = (new ProjectMapConfig)->getConnection()->transaction(function () use ($existing, $payload, $projectId, $submittedLots, $submittedZones, $submittedPois, $submittedImages, $request) {
+            if ($existing) {
+                $config = ProjectMapConfig::query()->lockForUpdate()->findOrFail($existing->id);
+                if ($submittedLots !== null && !hash_equals(
+                    hash('sha256', serialize($config->lots()->pluck('payload')->all())),
+                    (string) $request->input('lots_signature', '')
+                )) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'ui_settings' => 'Danh sách căn/tòa đã thay đổi. Tải lại Studio trước khi lưu.',
+                    ]);
+                }
+                if (($submittedZones !== null || $submittedPois !== null || is_array($submittedImages)) &&
+                    !hash_equals($config->featureSignature(), (string) $request->input('features_signature', ''))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'zones' => 'Phân khu hoặc tiện ích đã thay đổi. Tải lại Studio trước khi lưu.',
+                    ]);
+                }
+                $config->update($payload);
+            } else {
+                $config = ProjectMapConfig::create($payload + ['project_id' => $projectId]);
+                if (empty($config->name)) {
+                    $config->update(['name' => 'Bản đồ 3D #' . $config->id]);
+                }
             }
-        }
+            if ($submittedLots !== null) {
+                $config->syncLots($submittedLots);
+            }
+            if ($submittedZones !== null) {
+                $config->syncSpatialFeatures('zone', $submittedZones);
+            }
+            if ($submittedPois !== null) {
+                $config->syncSpatialFeatures('poi', $submittedPois);
+            }
+            if (is_array($submittedImages)) {
+                foreach ($config->featuresOfKind('amenity')->get() as $amenity) {
+                    if (isset($submittedImages[$amenity->code]) && is_string($submittedImages[$amenity->code])) {
+                        $amenity->replacePayload(array_replace($amenity->payload, ['perspective_image' => $submittedImages[$amenity->code]]));
+                    }
+                }
+            }
+            return $config;
+        });
 
         $folderPath = $config->ensureFolderExists();
         $this->storeUploadedMapFiles($request, $config, $folderPath);
@@ -407,7 +680,11 @@ class ProjectMapConfigController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Đã lưu cấu hình Bản đồ 3D thành công.',
-                'config' => $config,
+                'config' => $config->makeHidden('ui_settings'),
+                'lots_signature' => hash('sha256', serialize($config->lots()->pluck('payload')->all())),
+                'features_signature' => $config->featureSignature(),
+                'zones' => $config->featurePayloads('zone'),
+                'pois' => $config->featurePayloads('poi'),
                 'model_url' => $config->model_url,
                 'overlay_image_url' => $config->overlay_image_url,
             ]);

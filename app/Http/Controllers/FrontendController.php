@@ -449,8 +449,8 @@ class FrontendController extends Controller
                 'overlay_height_m' => $config->overlay_height_m,
                 'overlay_opacity' => $config->overlay_opacity ?? 0.90,
                 'exclude_osm_bbox' => $config->exclude_osm_bbox,
-                'zones' => $config->zones ?? [],
-                'ui_settings' => $config->ui_settings ?? [],
+                'zones' => $config->featurePayloads('zone'),
+                'ui_settings' => $config->settingsForMap(),
                 'is_active' => $config->is_active,
             ],
         ]);

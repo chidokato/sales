@@ -678,10 +678,10 @@
 
     <script>
         function mapLibre3dApp() {
-            const rawConfig = @json($config);
+            const rawConfig = @json($config->makeHidden(['ui_settings', 'zones']));
             const rawProject = @json($project);
             const rawUnits = @json($units);
-            const ui = rawConfig?.ui_settings || {};
+            const ui = @json($config->settingsForMap());
             const assetRoot = @json(rtrim(asset('/'), '/'));
 
             // Normalize 3D Lots (drawn polygons) + UnitLocators into unified searchable items
@@ -750,7 +750,7 @@
                 disclaimerText: ui.disclaimer || 'Mặt bằng & khối 3D mang tính minh họa theo tài liệu dự án.',
                 poisList: Array.isArray(ui.pois) ? ui.pois : [],
                 blockCoords: Array.isArray(ui.block_coords) ? ui.block_coords : [],
-                zonesList: Array.isArray(rawConfig?.zones) ? rawConfig.zones : [],
+                zonesList: @json($config->featurePayloads('zone')),
 
                 map: null,
                 colorByType: false,
@@ -1333,7 +1333,13 @@
                         const el = document.createElement('div');
                         el.className = 'k-zl';
                         el.dataset.mapLayer = 'zones';
-                        el.innerHTML = `<div class="k-zl-pill"><span class="k-zl-dot" style="background:${z.color || '#f59e0b'}"></span><span>${z.name}</span></div>`;
+                        const pill = document.createElement('div');
+                        const dot = document.createElement('span');
+                        pill.className = 'k-zl-pill';
+                        dot.className = 'k-zl-dot';
+                        dot.style.backgroundColor = z.color || '#f59e0b';
+                        pill.append(dot, document.createTextNode(z.name || ''));
+                        el.append(pill);
                         el.addEventListener('click', (e) => { e.stopPropagation(); this.focusZone(z); });
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat(c).addTo(this.map));
                     });
@@ -1345,7 +1351,16 @@
                         const el = document.createElement('div');
                         el.className = 'k-poi';
                         el.dataset.mapLayer = 'amenities';
-                        el.innerHTML = `<div class="k-poi-tag" style="${p.color ? 'background:' + p.color : ''}">${p.name}</div>`;
+                        const tag = document.createElement('button');
+                        tag.type = 'button';
+                        tag.className = 'k-poi-tag';
+                        tag.textContent = p.name;
+                        tag.style.backgroundColor = p.color || '';
+                        tag.addEventListener('click', event => {
+                            event.stopPropagation();
+                            this.showPerspective(p.name, p.perspective_image);
+                        });
+                        el.append(tag);
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat([Number(p.lng), Number(p.lat)]).addTo(this.map));
                     });
 
@@ -1365,19 +1380,7 @@
                 },
 
                 get numberedAmenities() {
-                    if (Number(this.config.id) !== 3) return [];
-
-                    // Pixel centers from the amenity plan, aligned to the wider aerial image.
-                    return [
-                        ['01', 'Tổ hợp sân golf', [[756, 244]]],
-                        ['02', 'Trường học', [[318, 375], [841, 497], [1257, 595], [884, 752], [1135, 849]]],
-                        ['03', 'Vườn chủ đề nội khu', [[484, 74], [266, 362], [350, 339], [223, 476], [175, 579], [147, 720], [585, 423], [695, 639], [848, 596], [940, 603], [899, 673], [939, 761], [1008, 809], [1053, 514], [1129, 629], [1078, 282], [1145, 226], [1336, 703]]],
-                        ['04', 'Trung tâm văn hoá & nghệ thuật', [[448, 167], [697, 676], [1170, 638]]],
-                        ['05', 'Công viên Thuỷ Viên', [[1217, 709]]],
-                        ['06', 'Công viên nước', [[972, 462]]],
-                        ['07', 'Thương mại - Dịch vụ', [[373, 365], [511, 343], [684, 528], [800, 494], [873, 577], [1034, 689]]],
-                        ['08', 'Trung tâm y tế', [[355, 377], [929, 519], [1152, 618]]],
-                    ];
+                    return ui.numbered_amenities || [];
                 },
 
                 renderHinodeAmenities() {
