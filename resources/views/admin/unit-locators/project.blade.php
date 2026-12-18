@@ -106,6 +106,13 @@
                 <span class="px-2 py-0.5 rounded-full text-xs font-bold" :class="activeTab === 'units' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'" x-text="unitCount">{{ $units->total() }}</span>
             </button>
 
+            <button type="button" @click="activeTab = 'towers'"
+                :aria-pressed="activeTab === 'towers'"
+                :class="activeTab === 'towers' ? 'border-blue-600 text-blue-600 font-bold bg-white' : 'border-transparent text-slate-500 hover:text-slate-800 font-semibold'"
+                class="py-2.5 px-4 border-b-2 text-xs sm:text-sm shrink-0 rounded-t-xl">
+                Quản lý căn/tòa
+            </button>
+
             <!-- Tab 2: Cấu hình Phôi Chỉ Căn -->
             <button 
                 type="button" 
@@ -178,6 +185,32 @@
             </button>
         </div>
     </div>
+
+    <section x-show="activeTab === 'towers'" x-cloak class="rounded-xl border border-slate-200 bg-white p-4">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-slate-900">Các tòa trong dự án</h2>
+            <a href="{{ route('admin.unit-locators.create', $project->id) }}" class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">+ Tạo chỉ căn</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                    <tr><th class="p-3">Tòa</th><th class="p-3">Số tầng có căn</th><th class="p-3">Số căn</th><th class="p-3">Thao tác</th></tr>
+                </thead>
+                <tbody>
+                    @forelse ($projectTowers as $tower)
+                        <tr class="border-t border-slate-100">
+                            <td class="p-3 font-semibold">{{ $tower->block }}</td>
+                            <td class="p-3">{{ $tower->floor_count }}</td>
+                            <td class="p-3">{{ $tower->unit_count }}</td>
+                            <td class="p-3"><a class="font-semibold text-blue-700 hover:underline" href="{{ route('admin.unit-locators.project', ['projectId' => $project->id, 'block' => $tower->block]) }}">Quản lý căn</a></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="p-4 text-slate-500">Chưa có tòa. Tòa sẽ xuất hiện khi bạn lưu căn có thông tin tòa.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     <!-- ==================== TAB 1: DANH SÁCH CHỈ CĂN ==================== -->
     <div x-show="activeTab === 'units'" class="space-y-3.5">
@@ -2591,7 +2624,7 @@
 <script>
 function unitProjectHub() {
     return {
-        activeTab: '{{ request('tab', 'units') }}',
+        activeTab: @js(request('tab', 'units')),
         viewMode: 'table',
         lightboxOpen: false,
         editModalOpen: false,

@@ -21,6 +21,8 @@
     </div>
     @endif
 
+    @include('admin.partials.project-feature-picker', ['addLabel' => '+ Thêm chỉ căn', 'actionLabel' => 'Tạo chỉ căn', 'featureRoute' => 'admin.unit-locators.create'])
+
     <!-- Search & Filter Controls -->
     <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <!-- Search Input -->
@@ -40,9 +42,7 @@
                 </a>
                 @endif
             </div>
-            @if($filter !== 'all')
                 <input type="hidden" name="filter" value="{{ $filter }}">
-            @endif
             <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700 transition shrink-0 shadow-sm">
                 Tìm
             </button>

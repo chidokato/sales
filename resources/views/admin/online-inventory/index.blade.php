@@ -19,6 +19,8 @@
     </div>
     @endif
 
+    @include('admin.partials.project-feature-picker', ['addLabel' => '+ Thêm bảng hàng', 'actionLabel' => 'Mở cấu hình', 'featureRoute' => 'admin.online-inventory.edit'])
+
     <!-- Search & Filter Controls -->
     <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <form method="GET" action="{{ route('admin.online-inventory.index') }}" class="w-full md:w-96 flex items-center gap-2">
@@ -37,9 +39,7 @@
                 </a>
                 @endif
             </div>
-            @if($filter !== 'all')
                 <input type="hidden" name="filter" value="{{ $filter }}">
-            @endif
             <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition shrink-0 shadow-sm">
                 Tìm
             </button>

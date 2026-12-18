@@ -23,7 +23,8 @@ class ProjectUnitLocatorController extends Controller
     public function index(Request $request)
     {
         $search = trim($request->input('search', ''));
-        $filter = $request->input('filter', 'all'); // all, has_units, no_units
+        $filter = $request->input('filter', 'has_units'); // all, has_units, no_units
+        $projectChoices = collect();
         $page = (int) $request->input('page', 1);
         $perPage = (int) $request->input('per_page', 20);
 
@@ -46,6 +47,7 @@ class ProjectUnitLocatorController extends Controller
                 // Nếu cột sort_by không lọc được thì bỏ qua điều kiện này
             }
 
+            $projectChoices = (clone $query)->orderBy('name')->get(['id', 'name']);
             if (!empty($search)) {
                 $query = $query->where(function ($q) use ($search) {
                     $q->where('name', 'LIKE', "%{$search}%")
@@ -114,6 +116,7 @@ class ProjectUnitLocatorController extends Controller
         $availableUnitsCount = ProjectUnitLocator::where('status', 'available')->count();
 
         return view('admin.unit-locators.index', compact(
+            'projectChoices',
             'projects',
             'search',
             'filter',
@@ -279,6 +282,15 @@ class ProjectUnitLocatorController extends Controller
             ->values()
             ->all();
 
+        $projectTowers = ProjectUnitLocator::where('project_id', $projectId)
+            ->whereNotNull('block')
+            ->where('block', '<>', '')
+            ->select('block')
+            ->selectRaw('COUNT(*) as unit_count, COUNT(DISTINCT floor) as floor_count')
+            ->groupBy('block')
+            ->orderBy('block')
+            ->get();
+
         // Thống kê nhanh của dự án
         $stats = [
             'total' => ProjectUnitLocator::where('project_id', $projectId)->count(),
@@ -312,6 +324,7 @@ class ProjectUnitLocatorController extends Controller
             'templates',
             'perspectives',
             'existingBocMaiImages',
+            'projectTowers',
             'stats',
             'inventoryConfig'
         ));
@@ -500,7 +513,8 @@ class ProjectUnitLocatorController extends Controller
     public function onlineInventoryIndex(Request $request)
     {
         $search = trim($request->input('search', ''));
-        $filter = $request->input('filter', 'all'); // all, configured, unconfigured
+        $filter = $request->input('filter', 'configured'); // all, configured, unconfigured
+        $projectChoices = collect();
         $page = (int) $request->input('page', 1);
         $perPage = (int) $request->input('per_page', 20);
 
@@ -523,6 +537,7 @@ class ProjectUnitLocatorController extends Controller
                 // Ignore if sort_by column does not exist
             }
 
+            $projectChoices = (clone $query)->orderBy('name')->get(['id', 'name']);
             if (!empty($search)) {
                 $query = $query->where(function ($q) use ($search) {
                     $q->where('name', 'LIKE', "%{$search}%")
@@ -571,6 +586,7 @@ class ProjectUnitLocatorController extends Controller
         }
 
         return view('admin.online-inventory.index', compact(
+            'projectChoices',
             'projects',
             'search',
             'filter',
