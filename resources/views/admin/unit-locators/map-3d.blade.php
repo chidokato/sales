@@ -58,6 +58,9 @@
             class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3 space-y-2"
         >
             @csrf
+            @if(!$config->exists && $config->project_id)
+                <input type="hidden" name="project_id" value="{{ $config->project_id }}">
+            @endif
             <input type="hidden" name="map_type" value="aerial_image">
             <input type="hidden" name="zones" :value="JSON.stringify(zones)">
             <input type="hidden" name="ui_settings" :value="JSON.stringify(uiSettings)">

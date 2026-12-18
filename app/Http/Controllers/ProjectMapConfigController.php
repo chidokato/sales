@@ -315,9 +315,9 @@ class ProjectMapConfigController extends Controller
             ],
         ]);
 
-        $projectId = !empty($validated['project_id']) ? (int) $validated['project_id'] : null;
-        $mapName = trim((string) ($validated['name'] ?? ''));
-        if ($mapName === '' && $projectId) {
+        $projectId = $existing ? $existing->project_id : ($validated['project_id'] ?? null);
+        $mapName = trim((string) ($validated['name'] ?? $existing?->name ?? ''));
+        if (!$existing && $mapName === '' && $projectId) {
             $resolvedProj = $this->resolveProject($projectId);
             $mapName = $resolvedProj?->name ?: ('Bản đồ dự án #' . $projectId);
         }
@@ -362,7 +362,6 @@ class ProjectMapConfigController extends Controller
 
         $payload = [
             'name' => $mapName !== '' ? $mapName : null,
-            'project_id' => $projectId,
             'map_type' => $validated['map_type'] ?? ($existing?->map_type ?: '3d_model'),
             'longitude' => $validated['longitude'],
             'latitude' => $validated['latitude'],
@@ -390,7 +389,7 @@ class ProjectMapConfigController extends Controller
             $existing->update($payload);
             $config = $existing;
         } else {
-            $config = ProjectMapConfig::create($payload);
+            $config = ProjectMapConfig::create($payload + ['project_id' => $projectId]);
             if (empty($config->name)) {
                 $config->update(['name' => 'Bản đồ 3D #' . $config->id]);
             }
