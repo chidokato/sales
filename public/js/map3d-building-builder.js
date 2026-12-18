@@ -225,9 +225,104 @@
         roofSlopeGeo.computeVertexNormals();
 
         const roofCapGeo = new THREE.ShapeGeometry(topShape);
-        roofCapGeo.translate(0, 0, bodyH + roofH);
+        const roofTopZ = bodyH + roofH;
+        roofCapGeo.translate(0, 0, roofTopZ);
 
-        return { wallGeo, roofSlopeGeo, roofCapGeo };
+        // Use the longest polygon edge as the label direction. This keeps the
+        // unit code aligned with narrow townhouse roofs instead of the screen.
+        let labelAngle = 0;
+        let labelLength = 0;
+        for (let i = 0; i < roofTopPts.length; i++) {
+            const a = roofTopPts[i];
+            const b = roofTopPts[(i + 1) % roofTopPts.length];
+            const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (length > labelLength) {
+                labelLength = length;
+                labelAngle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            }
+        }
+        // Opposite edges describe the same axis, regardless of vertex order.
+        if (labelAngle < -Math.PI / 4) labelAngle += Math.PI;
+        if (labelAngle >= 3 * Math.PI / 4) labelAngle -= Math.PI;
+        const ux = Math.cos(labelAngle);
+        const uy = Math.sin(labelAngle);
+        const vx = -uy;
+        const vy = ux;
+        let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+        roofTopPts.forEach(([x, y]) => {
+            const du = (x - cx) * ux + (y - cy) * uy;
+            const dv = (x - cx) * vx + (y - cy) * vy;
+            minU = Math.min(minU, du); maxU = Math.max(maxU, du);
+            minV = Math.min(minV, dv); maxV = Math.max(maxV, dv);
+        });
+        const roofLabel = {
+            x: cx,
+            y: cy,
+            z: roofTopZ + 0.04,
+            width: (maxU - minU) * 0.94,
+            height: (maxV - minV) * 0.92,
+            angle: labelAngle,
+        };
+
+        return { wallGeo, roofSlopeGeo, roofCapGeo, roofLabel };
+    }
+
+    function createRoofLabelMesh(label, code) {
+        const codeText = String(code ?? '').trim();
+        if (!label || !(label.width > 0 && label.height > 0) || !codeText) return null;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = Math.max(32, Math.min(256, Math.round(canvas.width * label.height / label.width)));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        const pad = Math.max(2, Math.round(canvas.height * 0.035));
+        const radius = Math.round(canvas.height * 0.12);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = Math.max(1, Math.round(canvas.height * 0.012));
+        const left = pad;
+        const top = pad;
+        const right = canvas.width - pad;
+        const bottom = canvas.height - pad;
+        ctx.beginPath();
+        ctx.moveTo(left + radius, top);
+        ctx.lineTo(right - radius, top);
+        ctx.quadraticCurveTo(right, top, right, top + radius);
+        ctx.lineTo(right, bottom - radius);
+        ctx.quadraticCurveTo(right, bottom, right - radius, bottom);
+        ctx.lineTo(left + radius, bottom);
+        ctx.quadraticCurveTo(left, bottom, left, bottom - radius);
+        ctx.lineTo(left, top + radius);
+        ctx.quadraticCurveTo(left, top, left + radius, top);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const fontSize = Math.round(canvas.height * 0.74);
+        ctx.font = `800 ${fontSize}px Arial, sans-serif`;
+        ctx.fillStyle = '#172554';
+        ctx.fillText(codeText, canvas.width / 2, canvas.height / 2, canvas.width * 0.93);
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = false;
+        const material = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+        });
+        const geometry = new THREE.PlaneGeometry(label.width, label.height);
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(label.x, label.y, label.z);
+        mesh.rotation.z = label.angle;
+        mesh.renderOrder = 3;
+        return mesh;
     }
 
     function applyNaturalMapTheme(map) {
@@ -276,6 +371,7 @@
         getFacadeTexture,
         getRoofTexture,
         buildBuildingGeometries,
+        createRoofLabelMesh,
         applyNaturalMapTheme,
     };
 })(window);

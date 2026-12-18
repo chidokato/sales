@@ -581,15 +581,30 @@
                         </div>
                     </div>
                     <template x-for="(z, idx) in zones" :key="z.id">
-                        <div class="flex items-center gap-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+                        <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
                             <input type="color" x-model="z.color" @input="syncZonesLayer()" class="w-6 h-6 rounded border-0 p-0">
                             <input type="text" x-model="z.name" class="flex-1 rounded border-slate-200 text-[11px] font-bold">
                             <button type="button" @click="zones.splice(idx, 1); syncZonesLayer()" class="text-rose-500 px-1"><i class="fa-solid fa-xmark"></i></button>
+                            <label class="col-span-3 text-[10px] font-semibold text-slate-600">
+                                Ảnh phối cảnh phân khu
+                                <input type="text" inputmode="url" x-model.trim="z.perspective_image" placeholder="Dán đường dẫn ảnh" class="mt-1 w-full rounded border-slate-200 text-[11px]">
+                            </label>
                         </div>
                     </template>
                 </div>
 
                 <!-- POIs -->
+                @if((int) $config->id === 3)
+                    <details class="space-y-2 border-t border-slate-200 pt-2">
+                        <summary class="cursor-pointer text-[11px] font-extrabold text-slate-700">Ảnh phối cảnh tiện ích 01–08</summary>
+                        @foreach(['01' => 'Tổ hợp sân golf', '02' => 'Trường học', '03' => 'Vườn chủ đề nội khu', '04' => 'Trung tâm văn hoá & nghệ thuật', '05' => 'Công viên Thuỷ Viên', '06' => 'Công viên nước', '07' => 'Thương mại - Dịch vụ', '08' => 'Trung tâm y tế'] as $number => $name)
+                            <label class="block text-[10px] font-semibold text-slate-600">
+                                {{ $number }} · {{ $name }}
+                                <input type="text" inputmode="url" x-model.trim="uiSettings.amenity_images['{{ $number }}']" placeholder="Dán đường dẫn ảnh" class="mt-1 w-full rounded border-slate-200 text-[11px]">
+                            </label>
+                        @endforeach
+                    </details>
+                @endif
                 <div class="space-y-1.5 pt-2 border-t border-slate-200">
                     <div class="flex items-center justify-between">
                         <span class="text-[11px] font-extrabold text-slate-700">Nhãn Tiện ích (POI)</span>
@@ -770,12 +785,14 @@ function adminMapLibreStudio() {
             zalo_url: 'https://zalo.me/0936233666',
             disclaimer: '',
             pois: [],
+            amenity_images: {},
             tour_steps: [],
             block_coords: @json(($projectBlocks ?? collect())->map(fn($b) => ['block' => $b, 'lng' => '', 'lat' => ''])->values()),
             lots_3d: [],
         }, @json($config->ui_settings ?? [])),
 
         init() {
+            this.uiSettings.amenity_images = { ...this.uiSettings.amenity_images };
             if (!Array.isArray(this.uiSettings.lots_3d)) this.uiSettings.lots_3d = [];
             const seenIds = new Set();
             this.uiSettings.lots_3d.forEach((l, i) => {
@@ -1252,12 +1269,15 @@ function adminMapLibreStudio() {
                 const mWall = new THREE.Mesh(geos.wallGeo, wallMat);
                 const mRoof = new THREE.Mesh(geos.roofSlopeGeo, roofMat);
                 const mCap = new THREE.Mesh(geos.roofCapGeo, roofCapMat);
+                const mLabel = Map3DBuildingBuilder.createRoofLabelMesh(geos.roofLabel, lot.code);
                 mWall.userData = { lot, idx };
                 mRoof.userData = { lot, idx };
                 mCap.userData = { lot, idx };
+                if (mLabel) mLabel.userData = { lot, idx };
                 g.add(mWall);
                 g.add(mRoof);
                 g.add(mCap);
+                if (mLabel) g.add(mLabel);
                 engine.scene.add(g);
                 engine.meshes.push(g);
             });

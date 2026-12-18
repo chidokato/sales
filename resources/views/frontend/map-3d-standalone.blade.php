@@ -15,6 +15,28 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <style>
+        .k-amenity-pin {
+            display: grid;
+            place-items: center;
+            width: 27px;
+            height: 27px;
+            border: 2px solid #166534;
+            border-radius: 50%;
+            background: #fff;
+            color: #14532d;
+            font: 800 11px/1 system-ui, sans-serif;
+            box-shadow: 0 2px 6px #0006;
+            cursor: pointer;
+            transition: opacity 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+        }
+        .k-amenity-pin.is-muted { opacity: .4; }
+        .k-amenity-pin.is-active {
+            background: #166534;
+            color: #fff;
+            border-color: #fff;
+            box-shadow: 0 0 0 3px #4ade80, 0 0 14px #86efac;
+        }
+        .k-amenity-pin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
         html, body {
             margin: 0;
             padding: 0;
@@ -100,6 +122,7 @@
     <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div class="flex flex-wrap items-center gap-2 pointer-events-auto max-w-full">
             <!-- Brand / Project Badge -->
+            @unless(request()->boolean('embedded'))
             <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-slate-900/90 text-white backdrop-blur-md border border-white/15 shadow-xl">
                 <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-rose-600 flex items-center justify-center text-white font-black text-xs shrink-0 shadow">
                     3D
@@ -122,6 +145,7 @@
                 </select>
                 @endif
             </div>
+            @endunless
 
             <!-- Search Box -->
             <div class="relative flex items-center">
@@ -217,11 +241,21 @@
             </a>
         </div>
         --}}
+        <div class="absolute top-full left-0 mt-2 grid gap-1 rounded-xl bg-slate-900/90 p-1.5 shadow-lg pointer-events-auto" role="group" aria-label="Lớp hiển thị bản đồ">
+            <template x-for="layer in mapLayerOptions" :key="layer.key">
+                <button type="button" @click="toggleMapLayer(layer.key)" :aria-pressed="visibleMapLayers[layer.key]"
+                    class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[11px] font-bold transition"
+                    :class="visibleMapLayers[layer.key] ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/10'">
+                    <i class="fa-solid w-4 text-center" :class="visibleMapLayers[layer.key] ? 'fa-eye' : 'fa-eye-slash'" aria-hidden="true"></i>
+                    <span x-text="layer.label"></span>
+                </button>
+            </template>
+        </div>
     </header>
 
     <!-- Bottom map filters -->
     <div
-        x-show="!selectedItem && !tourActive"
+        x-show="!selectedItem && !selectedPerspective && !tourActive"
         x-transition.opacity.duration.150ms
         class="fixed bottom-9 inset-x-3 z-10 grid grid-cols-1 items-end gap-2 pointer-events-none sm:grid-cols-2 sm:gap-4"
     >
@@ -290,7 +324,7 @@
 
     {{-- Tạm ẩn thanh công cụ dọc của bản đồ.
     <div
-        :class="selectedItem ? 'right-[395px] hidden md:flex' : 'right-3 flex'"
+        :class="(selectedItem || selectedPerspective) ? 'right-[395px] hidden md:flex' : 'right-3 flex'"
         class="fixed top-1/2 -translate-y-1/2 z-20 flex-col gap-1.5 transition-all duration-200"
     >
         <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/80 p-1 flex flex-col gap-1">
@@ -346,6 +380,24 @@
             <p class="shrink-0 px-4 py-2 text-[11px] text-slate-600">Diện tích, giá và ưu đãi trên ảnh có thể khác thông tin của lô đang xem.</p>
         </figure>
     </template>
+
+    <aside x-show="selectedPerspective" x-cloak
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="translate-x-full opacity-0"
+        x-transition:enter-end="translate-x-0 opacity-100"
+        @keydown.escape.window="if (!lightboxOpen) selectedPerspective = null"
+        class="fixed top-16 right-3 bottom-9 w-[calc(100vw-24px)] sm:w-[370px] z-30 bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-y-auto p-4">
+        <header class="flex items-start justify-between gap-3 mb-4">
+            <h2 class="text-lg font-black text-slate-900" x-text="selectedPerspective?.name"></h2>
+            <button type="button" aria-label="Đóng phối cảnh" @click="selectedPerspective = null" class="w-8 h-8 shrink-0 rounded-full bg-slate-100 text-slate-800">✕</button>
+        </header>
+        <template x-if="selectedPerspective?.image">
+            <button type="button" @click="openLightbox(0)" aria-label="Phóng to ảnh phối cảnh" class="block w-full rounded-2xl overflow-hidden">
+                <img :src="selectedPerspective.image" :alt="selectedPerspective.name" class="w-full h-auto">
+            </button>
+        </template>
+        <p x-show="!selectedPerspective?.image" class="text-sm text-slate-500">Ảnh phối cảnh đang được cập nhật.</p>
+    </aside>
 
     <!-- RIGHT DETAIL PANEL (#kp) -->
     <aside
@@ -667,6 +719,12 @@
                 autoRotating: false,
                 rotateRaf: null,
                 markers: [],
+                visibleMapLayers: { amenities: true, lotCodes: true, zones: true },
+                mapLayerOptions: [
+                    { key: 'amenities', label: 'Tiện ích nội khu' },
+                    { key: 'lotCodes', label: 'Mã căn' },
+                    { key: 'zones', label: 'Phân khu' },
+                ],
 
                 searchQuery: '',
                 searchError: false,
@@ -678,6 +736,7 @@
                 activeStatus: null,
 
                 selectedItem: null,
+                selectedPerspective: null,
                 copied: false,
                 lightboxOpen: false,
                 lightboxIndex: 0,
@@ -730,13 +789,42 @@
                     };
                 },
                 get selectedGallery() {
+                    if (this.selectedPerspective?.image) {
+                        return [{ url: this.selectedPerspective.image, label: this.selectedPerspective.name }];
+                    }
                     return this.selectedItem?.gallery || [];
+                },
+                showPerspective(name, image, amenityNumber = null) {
+                    this.closeDetailPanel();
+                    this.stopAutoRotate();
+                    let imageUrl = '';
+                    if (typeof image === 'string' && image.trim()) {
+                        try {
+                            const url = new URL(image, document.baseURI);
+                            if (['http:', 'https:'].includes(url.protocol)) imageUrl = url.href;
+                        } catch {
+                            // Invalid image links leave the panel in its empty state.
+                        }
+                    }
+                    this.selectedPerspective = { name, image: imageUrl, amenityNumber };
+                },
+                refreshAmenityPins() {
+                    const selected = this.selectedPerspective?.amenityNumber;
+                    this.markers.forEach(marker => {
+                        const pin = marker.getElement();
+                        if (!pin.dataset.amenityNumber) return;
+                        const active = pin.dataset.amenityNumber === selected;
+                        pin.classList.toggle('is-active', active);
+                        pin.classList.toggle('is-muted', Boolean(selected) && !active);
+                        pin.setAttribute('aria-pressed', String(active));
+                    });
                 },
                 get selectedHeroImage() {
                     return this.selectedItem?.gallery?.[0]?.url || null;
                 },
 
                 init() {
+                    this.$watch('selectedPerspective', () => this.refreshAmenityPins());
                     this.buildTourSteps();
                     this.initMapLibre();
                     ['activeType', 'activeBlock', 'activeStatus', 'activeZoneId', 'selectedItem'].forEach(k => {
@@ -806,6 +894,7 @@
                         this.syncLotsHitLayer();
                         this.addThreeLotsLayer();
                         this.renderMarkers();
+                        this.applyMapLayerVisibility();
 
                         setTimeout(() => {
                             if (!this.map) return;
@@ -945,16 +1034,19 @@
                         const mWall = new THREE.Mesh(cached.wallGeo, wallMat);
                         const mRoof = new THREE.Mesh(cached.roofSlopeGeo, roofMat);
                         const mCap = new THREE.Mesh(cached.roofCapGeo, roofCapMat);
+                        const mLabel = Map3DBuildingBuilder.createRoofLabelMesh(cached.roofLabel, lot.code);
                         mWall.userData.lot = lot;
                         mRoof.userData.lot = lot;
                         mCap.userData.lot = lot;
+                        if (mLabel) mLabel.userData.lot = lot;
                         group.userData.lot = lot;
                         group.add(mWall);
                         group.add(mRoof);
                         group.add(mCap);
+                        if (mLabel) group.add(mLabel);
                         scene.add(group);
 
-                        threeState.meshes.push({ lot, group, wallMat, roofMat, roofCapMat });
+                        threeState.meshes.push({ lot, group, wallMat, roofMat, roofCapMat, roofLabel: mLabel });
                     });
                     this.refreshThreeColors();
                 },
@@ -1122,6 +1214,28 @@
                     this.map.on('mouseleave', 'kp-zones-fill', () => { this.map.getCanvas().style.cursor = ''; });
                 },
 
+                toggleMapLayer(key) {
+                    this.visibleMapLayers[key] = !this.visibleMapLayers[key];
+                    this.applyMapLayerVisibility();
+                },
+
+                applyMapLayerVisibility() {
+                    this.markers.forEach(marker => {
+                        const element = marker.getElement();
+                        const layer = element.dataset.mapLayer;
+                        if (layer) element.style.display = this.visibleMapLayers[layer] ? '' : 'none';
+                    });
+                    ['kp-zones-fill', 'kp-zones-outline'].forEach(id => {
+                        if (this.map?.getLayer(id)) {
+                            this.map.setLayoutProperty(id, 'visibility', this.visibleMapLayers.zones ? 'visible' : 'none');
+                        }
+                    });
+                    threeState.meshes.forEach(({ roofLabel }) => {
+                        if (roofLabel) roofLabel.visible = this.visibleMapLayers.lotCodes;
+                    });
+                    this.map?.triggerRepaint();
+                },
+
                 renderMarkers() {
                     this.markers.forEach(m => m.remove());
                     this.markers = [];
@@ -1131,15 +1245,19 @@
                         if (!c) return;
                         const el = document.createElement('div');
                         el.className = 'k-zl';
+                        el.dataset.mapLayer = 'zones';
                         el.innerHTML = `<div class="k-zl-pill"><span class="k-zl-dot" style="background:${z.color || '#f59e0b'}"></span><span>${z.name}</span></div>`;
                         el.addEventListener('click', (e) => { e.stopPropagation(); this.focusZone(z); });
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat(c).addTo(this.map));
                     });
 
+                    this.renderHinodeAmenities();
+
                     this.poisList.forEach(p => {
                         if (!p.lng || !p.lat) return;
                         const el = document.createElement('div');
                         el.className = 'k-poi';
+                        el.dataset.mapLayer = 'amenities';
                         el.innerHTML = `<div class="k-poi-tag" style="${p.color ? 'background:' + p.color : ''}">${p.name}</div>`;
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat([Number(p.lng), Number(p.lat)]).addTo(this.map));
                     });
@@ -1151,6 +1269,57 @@
                         el.innerHTML = `<div class="k-block-tag"><span>Tòa ${b.block}</span><span style="color:#059669">(${cnt} trống)</span></div>`;
                         el.addEventListener('click', (e) => { e.stopPropagation(); this.focusBlock(b.block); });
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat([Number(b.lng), Number(b.lat)]).addTo(this.map));
+                    });
+                    this.refreshAmenityPins();
+                },
+
+                renderHinodeAmenities() {
+                    if (Number(this.config.id) !== 3 ||
+                        !this.config.overlay_image_path?.endsWith('/aerial-1797496650.jpg')) return;
+
+                    // Pixel centers from the amenity plan, aligned to the wider aerial image.
+                    const amenities = [
+                        ['01', 'Tổ hợp sân golf', [[756, 244]]],
+                        ['02', 'Trường học', [[318, 375], [841, 497], [1257, 595], [884, 752], [1135, 849]]],
+                        ['03', 'Vườn chủ đề nội khu', [[484, 74], [266, 362], [350, 339], [223, 476], [175, 579], [147, 720], [585, 423], [695, 639], [848, 596], [940, 603], [899, 673], [939, 761], [1008, 809], [1053, 514], [1129, 629], [1078, 282], [1145, 226], [1336, 703]]],
+                        ['04', 'Trung tâm văn hoá & nghệ thuật', [[448, 167], [697, 676], [1170, 638]]],
+                        ['05', 'Công viên Thuỷ Viên', [[1217, 709]]],
+                        ['06', 'Công viên nước', [[972, 462]]],
+                        ['07', 'Thương mại - Dịch vụ', [[373, 365], [511, 343], [684, 528], [800, 494], [873, 577], [1034, 689]]],
+                        ['08', 'Trung tâm y tế', [[355, 377], [929, 519], [1152, 618]]],
+                    ];
+                    const corners = this.computeImageCorners(
+                        Number(this.config.longitude), Number(this.config.latitude),
+                        Number(this.config.overlay_width_m || 800),
+                        Number(this.config.overlay_height_m || Number(this.config.overlay_width_m || 800) * 0.75),
+                        Number(this.config.rotation_z || 0)
+                    );
+                    const [topLeft, topRight, , bottomLeft] = corners.map(point =>
+                        maplibregl.MercatorCoordinate.fromLngLat(point)
+                    );
+                    amenities.forEach(([number, name, points]) => {
+                        points.forEach(([x, y]) => {
+                            const u = (117 + 0.372 * x) / 820;
+                            const v = (92 + 0.367 * y) / 585;
+                            const location = new maplibregl.MercatorCoordinate(
+                                topLeft.x + u * (topRight.x - topLeft.x) + v * (bottomLeft.x - topLeft.x),
+                                topLeft.y + u * (topRight.y - topLeft.y) + v * (bottomLeft.y - topLeft.y)
+                            ).toLngLat();
+                            const badge = document.createElement('button');
+                            badge.type = 'button';
+                            badge.className = 'k-amenity-pin';
+                            badge.dataset.amenityNumber = number;
+                            badge.dataset.mapLayer = 'amenities';
+                            badge.textContent = number;
+                            badge.title = badge.ariaLabel = `${number} · ${name}`;
+                            badge.addEventListener('click', event => {
+                                event.stopPropagation();
+                                const images = ui.amenity_images || {};
+                                this.showPerspective(badge.title, images[number], number);
+                            });
+                            this.markers.push(new maplibregl.Marker({ element: badge })
+                                .setLngLat(location).addTo(this.map));
+                        });
                     });
                 },
 
@@ -1180,6 +1349,7 @@
                 },
 
                 selectItem(item, shouldFly = true) {
+                    this.selectedPerspective = null;
                     this.selectedItem = item;
                     this.copied = false;
                     this.stopAutoRotate();
@@ -1207,6 +1377,7 @@
                 },
 
                 focusZone(z) {
+                    this.showPerspective(z.name, z.perspective_image);
                     const switchingZone = this.activeZoneId != null && this.activeZoneId !== z.id;
                     this.activeZoneId = z.id;
                     this.activeBlock = null;

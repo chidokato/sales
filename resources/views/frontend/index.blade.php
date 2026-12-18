@@ -420,7 +420,11 @@
                     <!-- Nằm ngay dưới top header, gồm 3 nút: Chỉ căn, Mặt bằng, Bảng hàng (ứng với từng dự án) -->
                     <div class="shrink-0 bg-white px-3 py-1.5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between gap-2">
                         <!-- Nhóm nút chuyển subtab -->
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <div x-show="map3dUrls[currentProject?.id]" class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-2 py-1 text-white">
+                                <span class="rounded-md bg-gradient-to-br from-amber-400 to-rose-600 px-1.5 py-1 text-[10px] font-black">3D</span>
+                                <span class="max-w-[180px] truncate text-xs font-extrabold" x-text="map3dBrands[currentProject?.id] || currentProject?.name"></span>
+                            </div>
                             <!-- Nút 0: Vị trí (Bản đồ 3D) -->
                             <button 
                                 type="button" 
@@ -2452,6 +2456,7 @@
                 map3dReady: false,
                 map3dLoading: false,
                 map3dUrls: @json($map3dUrls),
+                map3dBrands: @json($map3dBrands),
                 map3dToken: @json(\App\Models\ProjectMapConfig::getMapboxToken()),
                 map3dAvailableCount: 0,
                 map3dConfig: null,
