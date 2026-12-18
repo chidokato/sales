@@ -909,6 +909,8 @@
                     this.map.on('style.load', () => {
                         Map3DBuildingBuilder.applyNaturalMapTheme(this.map);
                     });
+                    this.map.on('zoomstart', () => this.updateRoofLabelVisibility());
+                    this.map.on('zoomend', () => this.updateRoofLabelVisibility());
 
                     this.map.on('load', () => {
                         if (this.config.overlay_image_url) {
@@ -984,6 +986,9 @@
                     const originLat = Number(this.config.latitude);
                     const originMerc = maplibregl.MercatorCoordinate.fromLngLat([originLng, originLat], 0);
                     const meterScale = originMerc.meterInMercatorCoordinateUnits();
+                    const modelMatrix = new THREE.Matrix4()
+                        .makeTranslation(originMerc.x, originMerc.y, originMerc.z)
+                        .scale(new THREE.Vector3(meterScale, -meterScale, meterScale));
 
                     const customLayer = {
                         id: 'kp-three-lots',
@@ -1010,12 +1015,8 @@
                         },
                         render: (gl, matrix) => {
                             if (!threeState.renderer || !threeState.scene || !threeState.camera) return;
-                            const m = new THREE.Matrix4().fromArray(matrix);
-                            const l = new THREE.Matrix4()
-                                .makeTranslation(originMerc.x, originMerc.y, originMerc.z)
-                                .scale(new THREE.Vector3(meterScale, -meterScale, meterScale));
-                            threeState.camera.projectionMatrix = m.multiply(l);
-                            threeState.lastProjMatrix = threeState.camera.projectionMatrix.clone();
+                            threeState.camera.projectionMatrix.fromArray(matrix).multiply(modelMatrix);
+                            threeState.lastProjMatrix = threeState.camera.projectionMatrix;
                             threeState.renderer.resetState();
                             threeState.renderer.render(threeState.scene, threeState.camera);
                         },
@@ -1062,7 +1063,7 @@
                         mWall.userData.lot = lot;
                         mRoof.userData.lot = lot;
                         mCap.userData.lot = lot;
-                        if (mLabel) mLabel.userData.lot = lot;
+                        if (mLabel) mLabel.raycast = () => {};
                         group.userData.lot = lot;
                         group.add(mWall);
                         group.add(mRoof);
@@ -1073,6 +1074,7 @@
                         threeState.meshes.push({ lot, group, wallMat, roofMat, roofCapMat, roofLabel: mLabel });
                     });
                     this.refreshThreeColors();
+                    this.updateRoofLabelVisibility();
                 },
 
                 refreshThreeColors() {
@@ -1274,8 +1276,15 @@
                             this.map.setLayoutProperty(id, 'visibility', this.visibleMapLayers.zones ? 'visible' : 'none');
                         }
                     });
+                    this.updateRoofLabelVisibility();
+                },
+
+                updateRoofLabelVisibility() {
+                    if (!this.map) return;
+                    // Roof lettering is too small to read at overview zoom.
+                    const show = this.visibleMapLayers.lotCodes && this.map.getZoom() >= 17.5 && !this.map.isZooming();
                     threeState.meshes.forEach(({ roofLabel }) => {
-                        if (roofLabel) roofLabel.visible = this.visibleMapLayers.lotCodes;
+                        if (roofLabel) roofLabel.visible = show;
                     });
                     this.map?.triggerRepaint();
                 },
