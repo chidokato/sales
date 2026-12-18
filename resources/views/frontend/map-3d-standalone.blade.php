@@ -250,6 +250,18 @@
                     <span x-text="layer.label"></span>
                 </button>
             </template>
+            <details x-show="visibleMapLayers.amenities && numberedAmenities.length" x-cloak
+                class="rounded-lg bg-white/10 px-2.5 py-2 text-[11px] text-white">
+                <summary class="cursor-pointer font-bold">Danh sách tiện ích 01–08</summary>
+                <div class="mt-1 grid gap-1 max-h-[35vh] overflow-y-auto">
+                    <template x-for="[number, name] in numberedAmenities" :key="number">
+                        <button type="button" class="rounded px-1.5 py-1 text-left hover:bg-white/15"
+                            :aria-pressed="selectedPerspective?.amenityNumber === number"
+                            :class="selectedPerspective?.amenityNumber === number ? 'bg-emerald-700' : ''"
+                            @click="openAmenity(number, name)" x-text="number + ' · ' + name"></button>
+                    </template>
+                </div>
+            </details>
         </div>
     </header>
 
@@ -1305,12 +1317,15 @@
                     this.refreshAmenityPins();
                 },
 
-                renderHinodeAmenities() {
-                    if (Number(this.config.id) !== 3 ||
-                        !this.config.overlay_image_path?.endsWith('/aerial-1797496650.jpg')) return;
+                openAmenity(number, name) {
+                    this.showPerspective(number + ' · ' + name, ui.amenity_images?.[number], number);
+                },
+
+                get numberedAmenities() {
+                    if (Number(this.config.id) !== 3) return [];
 
                     // Pixel centers from the amenity plan, aligned to the wider aerial image.
-                    const amenities = [
+                    return [
                         ['01', 'Tổ hợp sân golf', [[756, 244]]],
                         ['02', 'Trường học', [[318, 375], [841, 497], [1257, 595], [884, 752], [1135, 849]]],
                         ['03', 'Vườn chủ đề nội khu', [[484, 74], [266, 362], [350, 339], [223, 476], [175, 579], [147, 720], [585, 423], [695, 639], [848, 596], [940, 603], [899, 673], [939, 761], [1008, 809], [1053, 514], [1129, 629], [1078, 282], [1145, 226], [1336, 703]]],
@@ -1320,6 +1335,11 @@
                         ['07', 'Thương mại - Dịch vụ', [[373, 365], [511, 343], [684, 528], [800, 494], [873, 577], [1034, 689]]],
                         ['08', 'Trung tâm y tế', [[355, 377], [929, 519], [1152, 618]]],
                     ];
+                },
+
+                renderHinodeAmenities() {
+                    const amenities = this.numberedAmenities;
+                    if (!amenities.length || !this.config.overlay_image_url) return;
                     const corners = this.computeImageCorners(
                         Number(this.config.longitude), Number(this.config.latitude),
                         Number(this.config.overlay_width_m || 800),
@@ -1346,8 +1366,7 @@
                             badge.title = badge.ariaLabel = `${number} · ${name}`;
                             badge.addEventListener('click', event => {
                                 event.stopPropagation();
-                                const images = ui.amenity_images || {};
-                                this.showPerspective(badge.title, images[number], number);
+                                this.openAmenity(number, name);
                             });
                             this.markers.push(new maplibregl.Marker({ element: badge })
                                 .setLngLat(location).addTo(this.map));
