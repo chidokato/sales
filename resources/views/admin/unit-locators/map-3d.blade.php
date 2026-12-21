@@ -1061,7 +1061,7 @@ function adminMapLibreStudio() {
                 this.overlayPixelWidth = image.naturalWidth;
                 this.overlayPixelHeight = image.naturalHeight;
                 this.overlayAspectRatio = image.naturalWidth / image.naturalHeight;
-                this.overlayNeedsOptimization = Math.max(image.naturalWidth, image.naturalHeight) > 8192;
+                this.overlayNeedsOptimization = Math.max(image.naturalWidth, image.naturalHeight) > 4096;
             };
             image.src = url;
         },
@@ -1096,7 +1096,9 @@ function adminMapLibreStudio() {
                 this.overlayPixelWidth = originalWidth;
                 this.overlayPixelHeight = originalHeight;
                 this.overlayAspectRatio = originalWidth / originalHeight;
-                const maxEdge = 8192;
+                // 4096 keeps the aerial overlay below common WebGL texture limits and
+                // avoids moire/noise when MapLibre displays it at a steep pitch.
+                const maxEdge = 4096;
                 let previewBlob = file;
 
                 if (Math.max(originalWidth, originalHeight) > maxEdge) {
@@ -1108,6 +1110,8 @@ function adminMapLibreStudio() {
                     canvas.height = height;
                     const context = canvas.getContext('2d');
                     if (!context) throw new Error('Trình duyệt không tạo được vùng xử lý ảnh.');
+                    context.imageSmoothingEnabled = true;
+                    context.imageSmoothingQuality = 'high';
                     context.drawImage(bitmap, 0, 0, width, height);
                     previewBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.9));
                     if (!previewBlob) throw new Error('Không thể tối ưu ảnh trong trình duyệt.');

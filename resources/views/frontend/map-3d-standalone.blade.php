@@ -989,7 +989,48 @@
                     return [rotatePt(x0, y0), rotatePt(x1, y0), rotatePt(x1, y1), rotatePt(x0, y1)];
                 },
 
-                addOverlayImage(imageUrl) {
+                async prepareOverlayImage(imageUrl) {
+                    const maxEdge = 4096;
+                    try {
+                        const response = await fetch(imageUrl, { credentials: 'same-origin' });
+                        if (!response.ok) return imageUrl;
+
+                        const blob = await response.blob();
+                        const bitmap = await createImageBitmap(blob);
+                        const longestEdge = Math.max(bitmap.width, bitmap.height);
+                        if (longestEdge <= maxEdge) {
+                            bitmap.close();
+                            return imageUrl;
+                        }
+
+                        const scale = maxEdge / longestEdge;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                        const context = canvas.getContext('2d');
+                        if (!context) {
+                            bitmap.close();
+                            return imageUrl;
+                        }
+                        context.imageSmoothingEnabled = true;
+                        context.imageSmoothingQuality = 'high';
+                        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                        bitmap.close();
+
+                        const optimizedBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.9));
+                        if (!optimizedBlob) return imageUrl;
+                        if (this.overlayRenderUrl?.startsWith('blob:')) URL.revokeObjectURL(this.overlayRenderUrl);
+                        this.overlayRenderUrl = URL.createObjectURL(optimizedBlob);
+                        return this.overlayRenderUrl;
+                    } catch (error) {
+                        console.warn('Không thể tối ưu ảnh mặt bằng, dùng ảnh gốc.', error);
+                        return imageUrl;
+                    }
+                },
+
+                async addOverlayImage(imageUrl) {
+                    const renderUrl = await this.prepareOverlayImage(imageUrl);
+                    if (!this.map) return;
                     const widthM = Number(this.config.overlay_width_m || 800);
                     const heightM = Number(this.config.overlay_height_m || (widthM * 0.75));
                     const coords = this.computeImageCorners(
@@ -1001,15 +1042,19 @@
                     );
                     if (this.map.getSource('kp-overlay-src')) {
                         this.map.getSource('kp-overlay-src').setCoordinates(coords);
-                        this.map.getSource('kp-overlay-src').updateImage({ url: imageUrl, coordinates: coords });
+                        this.map.getSource('kp-overlay-src').updateImage({ url: renderUrl, coordinates: coords });
                         return;
                     }
-                    this.map.addSource('kp-overlay-src', { type: 'image', url: imageUrl, coordinates: coords });
+                    this.map.addSource('kp-overlay-src', { type: 'image', url: renderUrl, coordinates: coords });
                     this.map.addLayer({
                         id: 'kp-overlay-layer',
                         type: 'raster',
                         source: 'kp-overlay-src',
-                        paint: { 'raster-opacity': Number(this.config.overlay_opacity || 0.94), 'raster-fade-duration': 150 },
+                        paint: {
+                            'raster-opacity': Number(this.config.overlay_opacity || 0.94),
+                            'raster-fade-duration': 150,
+                            'raster-resampling': 'linear',
+                        },
                     });
                 },
 
