@@ -1046,6 +1046,9 @@
                         return;
                     }
                     this.map.addSource('kp-overlay-src', { type: 'image', url: renderUrl, coordinates: coords });
+                    // Image preparation is asynchronous, so project layers may already be present.
+                    const firstProjectLayer = ['kp-zones-fill', 'kp-lots-hit-fill', 'kp-three-lots']
+                        .find(id => this.map.getLayer(id));
                     this.map.addLayer({
                         id: 'kp-overlay-layer',
                         type: 'raster',
@@ -1055,7 +1058,7 @@
                             'raster-fade-duration': 150,
                             'raster-resampling': 'linear',
                         },
-                    });
+                    }, firstProjectLayer);
                 },
 
 
