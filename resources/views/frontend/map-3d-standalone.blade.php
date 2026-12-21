@@ -972,6 +972,12 @@
                                 this.addOverlayImage(this.config.overlay_image_url, optimizedOverlayUrl);
                             }
                         }
+                        this.map.on('click', event => {
+                            if (this.activeZoneId == null || !this.map.getLayer('kp-zones-fill')) return;
+                            const zones = this.map.queryRenderedFeatures(event.point, { layers: ['kp-zones-fill'] });
+                            const insideActiveZone = zones.some(zone => String(zone.properties.id) === String(this.activeZoneId));
+                            if (!insideActiveZone) this.activeZoneId = null;
+                        });
                         this.syncZonesLayer();
                         this.syncLotsHitLayer();
                         this.addThreeLotsLayer();
