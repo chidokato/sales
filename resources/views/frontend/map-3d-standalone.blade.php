@@ -757,7 +757,7 @@
                 autoRotating: false,
                 rotateRaf: null,
                 markers: [],
-                visibleMapLayers: { amenities: true, lotCodes: true, zones: true },
+                visibleMapLayers: { amenities: false, lotCodes: true, zones: true },
                 amenityListOpen: false,
                 mapLayerOptions: [
                     { key: 'amenities', label: 'Tiện ích nội khu' },
@@ -922,6 +922,19 @@
                     const targetZoom = isKingPark ? baseZoom : Math.max(baseZoom + 1.2, 15.0);
                     const targetPitch = Number(this.config.default_pitch || 58);
                     const targetBearing = Number(this.config.default_bearing || -20);
+                    const kingParkImagery = @js($config->overlay_image_path === 'map-3d/3-ban-do-3d-3/aerial-1797818103.webp');
+                    const overviewUrl = kingParkImagery ? @js(
+                        is_file(public_path('images/king-park-aerial-1797818103-overview.webp'))
+                            ? asset('images/king-park-aerial-1797818103-overview.webp') : null
+                    ) : null;
+                    const tileRoot = overviewUrl ? @js(
+                        count(glob(public_path('images/king-park-aerial-1797818103-tiles/*.webp')) ?: []) === 48
+                            ? asset('images/king-park-aerial-1797818103-tiles') : null
+                    ) : null;
+                    const overviewRequest = overviewUrl && fetch(overviewUrl)
+                        .then(response => response.ok ? response.blob() : null)
+                        .catch(() => null);
+                    const detailTiles = new Set();
 
                     this.map = new maplibregl.Map({
                         container: 'kp3d-map',
@@ -937,6 +950,22 @@
                     this.map.on('style.load', () => {
                         Map3DBuildingBuilder.applyNaturalMapTheme(this.map);
                     });
+                    this.map.once('style.load', async () => {
+                        if (!this.config.overlay_image_url) return;
+                        const blob = await overviewRequest;
+                        if (!blob) {
+                            this.addOverlayImage(this.config.overlay_image_url);
+                            return;
+                        }
+                        const renderUrl = URL.createObjectURL(blob);
+                        this.map.once('remove', () => URL.revokeObjectURL(renderUrl));
+                        this.addOverlayImage(this.config.overlay_image_url, renderUrl);
+                        if (tileRoot) {
+                            const sync = () => this.syncOverlayTiles(tileRoot, targetZoom + 0.75, detailTiles);
+                            this.map.on('moveend', sync);
+                            sync();
+                        }
+                    });
                     this.map.on('zoomstart', () => this.updateRoofLabelVisibility());
                     const updateAmenityNames = () => {
                         this.map.getContainer().classList.toggle('show-amenity-names', this.map.getZoom() >= 17.5);
@@ -947,31 +976,6 @@
                     });
 
                     this.map.on('load', () => {
-                        if (this.config.overlay_image_url) {
-                            const optimizedOverlayUrl = @js(
-                                $config->overlay_image_path === 'map-3d/3-ban-do-3d-3/aerial-1797818103.webp'
-                                && is_file(public_path('images/king-park-aerial-1797818103-4096.webp'))
-                                    ? asset('images/king-park-aerial-1797818103-4096.webp')
-                                    : null
-                            );
-                            const overviewUrl = @js(
-                                is_file(public_path('images/king-park-aerial-1797818103-overview.webp'))
-                                    ? asset('images/king-park-aerial-1797818103-overview.webp')
-                                    : null
-                            );
-                            if (optimizedOverlayUrl && overviewUrl) {
-                                this.addOverlayImage(this.config.overlay_image_url, overviewUrl);
-                                const detailZoom = targetZoom + 0.75;
-                                const loadDetailedOverlay = () => {
-                                    if (this.map.getZoom() < detailZoom) return;
-                                    this.map.off('zoomend', loadDetailedOverlay);
-                                    this.addOverlayImage(this.config.overlay_image_url, optimizedOverlayUrl);
-                                };
-                                this.map.on('zoomend', loadDetailedOverlay);
-                            } else {
-                                this.addOverlayImage(this.config.overlay_image_url, optimizedOverlayUrl);
-                            }
-                        }
                         this.map.on('click', event => {
                             if (this.activeZoneId == null || !this.map.getLayer('kp-zones-fill')) return;
                             const zones = this.map.queryRenderedFeatures(event.point, { layers: ['kp-zones-fill'] });
@@ -980,7 +984,17 @@
                         });
                         this.syncZonesLayer();
                         this.syncLotsHitLayer();
-                        this.addThreeLotsLayer();
+                        if (this.config.overlay_image_url && this.lots3d.length) {
+                            const showBuildingsAfterOverlay = () => {
+                                if (!this.map.getLayer('kp-overlay-layer') || !this.map.isSourceLoaded('kp-overlay-src')) return;
+                                this.map.off('render', showBuildingsAfterOverlay);
+                                requestAnimationFrame(() => this.addThreeLotsLayer());
+                            };
+                            this.map.on('render', showBuildingsAfterOverlay);
+                            this.map.triggerRepaint();
+                        } else {
+                            this.addThreeLotsLayer();
+                        }
                         this.renderMarkers();
                         updateAmenityNames();
                         this.applyMapLayerVisibility();
@@ -1074,20 +1088,61 @@
                         this.map.getSource('kp-overlay-src').updateImage({ url: renderUrl, coordinates: coords });
                         return;
                     }
-                    this.map.addSource('kp-overlay-src', { type: 'image', url: renderUrl, coordinates: coords });
-                    // Image preparation is asynchronous, so project layers may already be present.
+                    this.addOverlayRaster('kp-overlay-layer', 'kp-overlay-src', renderUrl, coords);
+                },
+
+                addOverlayRaster(layerId, sourceId, url, coordinates) {
+                    this.map.addSource(sourceId, { type: 'image', url, coordinates });
                     const firstProjectLayer = ['kp-zones-fill', 'kp-lots-hit-fill', 'kp-three-lots']
                         .find(id => this.map.getLayer(id));
                     this.map.addLayer({
-                        id: 'kp-overlay-layer',
+                        id: layerId,
                         type: 'raster',
-                        source: 'kp-overlay-src',
+                        source: sourceId,
                         paint: {
                             'raster-opacity': Number(this.config.overlay_opacity || 0.94),
-                            'raster-fade-duration': 150,
+                            'raster-fade-duration': layerId === 'kp-overlay-layer' ? 0 : 150,
                             'raster-resampling': 'linear',
                         },
                     }, firstProjectLayer);
+                },
+
+                syncOverlayTiles(tileRoot, detailZoom, loadedTiles) {
+                    const visibleTiles = new Set();
+                    if (this.map.getZoom() >= detailZoom) {
+                        const bounds = this.map.getBounds();
+                        const width = Number(this.config.overlay_width_m || 800);
+                        const height = Number(this.config.overlay_height_m || width * 0.75);
+                        const tileSize = 512;
+                        const imageWidth = 4096;
+                        const imageHeight = 2925;
+                        for (let y = 0; y < Math.ceil(imageHeight / tileSize); y++) {
+                            for (let x = 0; x < imageWidth / tileSize; x++) {
+                                const corners = this.computeImageCorners(
+                                    Number(this.config.longitude), Number(this.config.latitude), width, height,
+                                    Number(this.config.rotation_z || 0),
+                                    x * tileSize / imageWidth, (x + 1) * tileSize / imageWidth,
+                                    y * tileSize / imageHeight, Math.min((y + 1) * tileSize, imageHeight) / imageHeight
+                                );
+                                const lng = corners.map(point => point[0]);
+                                const lat = corners.map(point => point[1]);
+                                if (Math.max(...lng) < bounds.getWest() || Math.min(...lng) > bounds.getEast()
+                                    || Math.max(...lat) < bounds.getSouth() || Math.min(...lat) > bounds.getNorth()) continue;
+
+                                const id = `kp-overlay-tile-${x}-${y}`;
+                                visibleTiles.add(id);
+                                if (loadedTiles.has(id)) continue;
+                                this.addOverlayRaster(id, id, `${tileRoot}/${x}-${y}.webp`, corners);
+                                loadedTiles.add(id);
+                            }
+                        }
+                    }
+                    for (const id of loadedTiles) {
+                        if (visibleTiles.has(id)) continue;
+                        this.map.removeLayer(id);
+                        this.map.removeSource(id);
+                        loadedTiles.delete(id);
+                    }
                 },
 
 
@@ -1373,6 +1428,7 @@
 
                 toggleMapLayer(key) {
                     this.visibleMapLayers[key] = !this.visibleMapLayers[key];
+                    if (key === 'amenities' && this.map) this.syncAmenityMarkers();
                     this.applyMapLayerVisibility();
                 },
 
@@ -1421,8 +1477,28 @@
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat(c).addTo(this.map));
                     });
 
-                    this.renderHinodeAmenities();
+                    this.blockCoords.forEach(b => {
+                        if (!b.lng || !b.lat || !b.block) return;
+                        const cnt = this.allItems.filter(u => u.block === b.block && u.status === 'available').length;
+                        const el = document.createElement('div');
+                        el.innerHTML = `<div class="k-block-tag"><span>Tòa ${b.block}</span><span style="color:#059669">(${cnt} trống)</span></div>`;
+                        el.addEventListener('click', (e) => { e.stopPropagation(); this.focusBlock(b.block); });
+                        this.markers.push(new maplibregl.Marker({ element: el }).setLngLat([Number(b.lng), Number(b.lat)]).addTo(this.map));
+                    });
+                    this.syncAmenityMarkers();
+                },
 
+                syncAmenityMarkers() {
+                    if (!this.visibleMapLayers.amenities) {
+                        this.markers = this.markers.filter(marker => {
+                            if (marker.getElement().dataset.mapLayer !== 'amenities') return true;
+                            marker.remove();
+                            return false;
+                        });
+                        return;
+                    }
+
+                    this.renderHinodeAmenities();
                     this.poisList.forEach(p => {
                         if (!p.lng || !p.lat) return;
                         const el = document.createElement('div');
@@ -1441,14 +1517,6 @@
                         this.markers.push(new maplibregl.Marker({ element: el }).setLngLat([Number(p.lng), Number(p.lat)]).addTo(this.map));
                     });
 
-                    this.blockCoords.forEach(b => {
-                        if (!b.lng || !b.lat || !b.block) return;
-                        const cnt = this.allItems.filter(u => u.block === b.block && u.status === 'available').length;
-                        const el = document.createElement('div');
-                        el.innerHTML = `<div class="k-block-tag"><span>Tòa ${b.block}</span><span style="color:#059669">(${cnt} trống)</span></div>`;
-                        el.addEventListener('click', (e) => { e.stopPropagation(); this.focusBlock(b.block); });
-                        this.markers.push(new maplibregl.Marker({ element: el }).setLngLat([Number(b.lng), Number(b.lat)]).addTo(this.map));
-                    });
                     this.refreshAmenityPins();
                 },
 
