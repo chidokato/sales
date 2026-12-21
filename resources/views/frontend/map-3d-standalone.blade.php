@@ -947,7 +947,29 @@
 
                     this.map.on('load', () => {
                         if (this.config.overlay_image_url) {
-                            this.addOverlayImage(this.config.overlay_image_url);
+                            const optimizedOverlayUrl = @js(
+                                $config->overlay_image_path === 'map-3d/3-ban-do-3d-3/aerial-1797818103.webp'
+                                && is_file(public_path('images/king-park-aerial-1797818103-4096.webp'))
+                                    ? asset('images/king-park-aerial-1797818103-4096.webp')
+                                    : null
+                            );
+                            const overviewUrl = @js(
+                                is_file(public_path('images/king-park-aerial-1797818103-overview.webp'))
+                                    ? asset('images/king-park-aerial-1797818103-overview.webp')
+                                    : null
+                            );
+                            if (optimizedOverlayUrl && overviewUrl) {
+                                this.addOverlayImage(this.config.overlay_image_url, overviewUrl);
+                                const detailZoom = targetZoom + 0.75;
+                                const loadDetailedOverlay = () => {
+                                    if (this.map.getZoom() < detailZoom) return;
+                                    this.map.off('zoomend', loadDetailedOverlay);
+                                    this.addOverlayImage(this.config.overlay_image_url, optimizedOverlayUrl);
+                                };
+                                this.map.on('zoomend', loadDetailedOverlay);
+                            } else {
+                                this.addOverlayImage(this.config.overlay_image_url, optimizedOverlayUrl);
+                            }
                         }
                         this.syncZonesLayer();
                         this.syncLotsHitLayer();
@@ -1028,8 +1050,8 @@
                     }
                 },
 
-                async addOverlayImage(imageUrl) {
-                    const renderUrl = await this.prepareOverlayImage(imageUrl);
+                async addOverlayImage(imageUrl, optimizedOverlayUrl = null) {
+                    const renderUrl = optimizedOverlayUrl || await this.prepareOverlayImage(imageUrl);
                     if (!this.map) return;
                     const widthM = Number(this.config.overlay_width_m || 800);
                     const heightM = Number(this.config.overlay_height_m || (widthM * 0.75));
