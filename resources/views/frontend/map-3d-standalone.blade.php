@@ -918,7 +918,8 @@
                     const targetLng = Number(this.config.longitude || 105.7885);
                     const targetLat = Number(this.config.latitude || 20.9965);
                     const baseZoom = Number(this.config.default_zoom || 15.0);
-                    const targetZoom = Math.max(baseZoom + 1.2, 15.0);
+                    const isKingPark = Number(rawProject.id) === 873;
+                    const targetZoom = isKingPark ? baseZoom : Math.max(baseZoom + 1.2, 15.0);
                     const targetPitch = Number(this.config.default_pitch || 58);
                     const targetBearing = Number(this.config.default_bearing || -20);
 
