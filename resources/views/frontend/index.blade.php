@@ -266,9 +266,9 @@
                     <!-- Danh sách Dự án BĐS dạng Lưới (Cuộn nội bộ nếu nhiều dự án) -->
                     <div class="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1 pb-2">
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                        @foreach($projects as $project)
+                        @foreach($homeProjects as $project)
                             <div 
-                                x-show="filterProject('{{ addslashes($project->name) }}', '{{ addslashes($project->address ?? '') }}', {{ ($project->has_any_feature ?? false) ? 'true' : 'false' }})"
+                                x-show="filterProject(@js($project->name ?? ''), @js($project->address ?? ''))"
                                 class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col group"
                             >
                                 <!-- Thumbnail / Ảnh Tổng Quan Dự Án -->
@@ -3347,10 +3347,7 @@
                 },
 
                 // Lọc dự án (chỉ hiển thị dự án có chỉ căn)
-                filterProject(name, address, hasLocators) {
-                    if (!hasLocators) {
-                        return false;
-                    }
+                filterProject(name, address) {
                     if (!this.projectSearch) return true;
                     const q = this.projectSearch.toLowerCase().trim();
                     return name.toLowerCase().includes(q) || address.toLowerCase().includes(q);

@@ -51,7 +51,6 @@ class FrontendController extends Controller
         }
 
         $projects = collect();
-        $totalProjectsCount = 0;
         $dbError = null;
 
         // 1. Thống kê các dự án có ít nhất 1 trong 3 phân hệ: Chỉ căn (hoặc Mặt bằng), Bản đồ 3D, Bảng hàng Online
@@ -94,9 +93,17 @@ class FrontendController extends Controller
             $inventoryProjectIds
         )));
 
+        $homeVisibility = \Illuminate\Support\Facades\Schema::hasTable('project_home_visibility')
+            ? \Illuminate\Support\Facades\DB::table('project_home_visibility')->pluck('visible', 'project_id')
+            : collect();
+        $projectIds = array_values(array_unique(array_merge(
+            $activeProjectIds,
+            $homeVisibility->filter()->keys()->map(fn ($id) => (int) $id)->all()
+        )));
+
         // 2. Lấy danh sách dự án BĐS từ DB dùng chung (bảng posts)
         try {
-            if (!empty($activeProjectIds)) {
+            if (!empty($projectIds)) {
                 $rawProjects = SharedDatabase::table('posts')
                     ->select([
                         'id',
@@ -115,7 +122,7 @@ class FrontendController extends Controller
                         'description',
                         'created_at'
                     ])
-                    ->whereIn('id', $activeProjectIds)
+                    ->whereIn('id', $projectIds)
                     ->get();
             } else {
                 $rawProjects = collect();
@@ -218,7 +225,6 @@ class FrontendController extends Controller
                 return $item;
             })->values();
 
-            $totalProjectsCount = $projects->count();
 
         } catch (Exception $e) {
             $dbError = $e->getMessage();
@@ -351,8 +357,12 @@ class FrontendController extends Controller
             $sheetInventory['current_sheet']['csbh_link'] = $invConfig->csbh_url;
         }
 
+        $homeProjects = $projects->filter(fn ($project) => (bool) $homeVisibility->get($project->id, true));
+        $totalProjectsCount = $homeProjects->count();
+
         return view('frontend.index', compact(
             'projects',
+            'homeProjects',
             'totalProjectsCount',
             'activeProject',
             'activeProjectId',

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SharedDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PDO;
 use Exception;
@@ -49,7 +50,43 @@ class SharedDatabaseController extends Controller
             report($exception);
         }
 
-        return view('admin.databases.projects', compact('projects', 'search'));
+        $visibilityReady = Schema::hasTable('project_home_visibility');
+        $visibility = collect();
+        if ($projects !== null && $projects->count()) {
+            $ids = $projects->pluck('id');
+            foreach ([
+                \App\Models\ProjectUnitLocator::query(),
+                \App\Models\ProjectFloorplan::query(),
+                \App\Models\ProjectMapConfig::where('is_active', true),
+                \App\Models\ProjectInventoryConfig::where('is_active', true),
+            ] as $query) {
+                foreach ($query->whereIn('project_id', $ids)->distinct()->pluck('project_id') as $id) {
+                    $visibility->put($id, true);
+                }
+            }
+            if ($visibilityReady) {
+                foreach (DB::table('project_home_visibility')->whereIn('project_id', $ids)->pluck('visible', 'project_id') as $id => $visible) {
+                    $visibility->put($id, (bool) $visible);
+                }
+            }
+        }
+
+        return view('admin.databases.projects', compact('projects', 'search', 'visibility', 'visibilityReady'));
+    }
+
+    public function updateHomeVisibility(Request $request, int $projectId)
+    {
+        $validated = $request->validate(['visible' => 'required|boolean']);
+        abort_unless(Schema::hasTable('project_home_visibility'), 503);
+        abort_unless(SharedDatabase::table('posts')->where('id', $projectId)->exists(), 404);
+
+        DB::table('project_home_visibility')->upsert(
+            [['project_id' => $projectId, 'visible' => (bool) $validated['visible']]],
+            ['project_id'],
+            ['visible']
+        );
+
+        return response()->noContent();
     }
 
     /**

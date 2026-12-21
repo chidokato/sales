@@ -80,6 +80,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     // Shared Databases Configuration
     Route::get('/databases', [SharedDatabaseController::class, 'index'])->name('databases.index');
     Route::get('/shared-projects', [SharedDatabaseController::class, 'projects'])->name('shared-projects.index');
+    Route::patch('/shared-projects/{projectId}/home-visibility', [SharedDatabaseController::class, 'updateHomeVisibility'])
+        ->whereNumber('projectId')->name('shared-projects.home-visibility');
     Route::post('/databases', [SharedDatabaseController::class, 'store'])->name('databases.store');
     Route::put('/databases/{id}', [SharedDatabaseController::class, 'update'])->name('databases.update');
     Route::delete('/databases/{id}', [SharedDatabaseController::class, 'destroy'])->name('databases.destroy');
